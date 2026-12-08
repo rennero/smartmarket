@@ -1,0 +1,156 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// 1. KATEGORI
+model Kategori {
+  idKategori   Int     @id @default(autoincrement()) @map("id_kategori")
+  namaKategori String  @unique @map("nama_kategori") @db.VarChar(100)
+  deskripsi    String? @db.Text
+
+  produk Produk[]
+
+  @@map("kategori")
+}
+
+// 2. PRODUK
+model Produk {
+  idProduk     Int      @id @default(autoincrement()) @map("id_produk")
+  idKategori   Int      @map("id_kategori")
+  kodeProduk   String   @unique @map("kode_produk") @db.VarChar(50)
+  namaProduk   String   @map("nama_produk") @db.VarChar(150)
+  merek        String?  @db.VarChar(100)
+  satuan       String   @db.VarChar(20)
+  hargaJual    Decimal  @map("harga_jual") @db.Decimal(12, 2)
+  jumlahStok   Decimal  @default(0) @map("jumlah_stok") @db.Decimal(10, 3)
+  stokMinimum  Decimal  @default(0) @map("stok_minimum") @db.Decimal(10, 3)
+  statusAktif  Boolean  @default(true) @map("status_aktif")
+  gambarProduk String?  @map("gambar_produk") @db.VarChar(255)
+
+  kategori Kategori @relation(fields: [idKategori], references: [idKategori], onDelete: Restrict)
+  rincianPembelian RincianPembelian[]
+  rincianPenjualan RincianPenjualan[]
+
+  @@index([idKategori])
+  @@map("produk")
+}
+
+// 3. PEMASOK
+model Pemasok {
+  idPemasok   Int     @id @default(autoincrement()) @map("id_pemasok")
+  namaPemasok String  @map("nama_pemasok") @db.VarChar(150)
+  namaKontak  String? @map("nama_kontak") @db.VarChar(100)
+  noTelepon   String  @map("no_telepon") @db.VarChar(20)
+  alamat      String  @db.Text
+  email       String? @db.VarChar(150)
+
+  pembelian Pembelian[]
+
+  @@map("pemasok")
+}
+
+// 4. PEMBELIAN
+model Pembelian {
+  idPembelian      Int      @id @default(autoincrement()) @map("id_pembelian")
+  idPemasok        Int      @map("id_pemasok")
+  noFaktur         String   @map("no_faktur") @db.VarChar(100)
+  tanggalPembelian DateTime @default(now()) @map("tanggal_pembelian") @db.DateTime(0)
+  totalPembelian   Decimal  @default(0) @map("total_pembelian") @db.Decimal(14, 2)
+  keterangan       String?  @db.Text
+
+  pemasok Pemasok @relation(fields: [idPemasok], references: [idPemasok], onDelete: Restrict)
+  rincian RincianPembelian[]
+
+  @@unique([idPemasok, noFaktur])
+  @@index([tanggalPembelian])
+  @@map("pembelian")
+}
+
+// 5. PELANGGAN
+model Pelanggan {
+  idPelanggan         Int       @id @default(autoincrement()) @map("id_pelanggan")
+  namaPelanggan       String    @map("nama_pelanggan") @db.VarChar(150)
+  noTelepon           String?   @map("no_telepon") @db.VarChar(20)
+  alamat              String?   @db.Text
+  isMember            Boolean   @default(false) @map("is_member")
+  tanggalDaftarMember DateTime? @map("tanggal_daftar_member") @db.DateTime(0)
+
+  penjualan Penjualan[]
+
+  @@map("pelanggan")
+}
+
+// 6. KASIR
+model Kasir {
+  idKasir     Int     @id @default(autoincrement()) @map("id_kasir")
+  kodeKasir   String  @unique @map("kode_kasir") @db.VarChar(50)
+  namaKasir   String  @map("nama_kasir") @db.VarChar(150)
+  noTelepon   String? @map("no_telepon") @db.VarChar(20)
+  statusAktif Boolean @default(true) @map("status_aktif")
+
+  penjualan Penjualan[]
+
+  @@map("kasir")
+}
+
+// 7. PENJUALAN
+model Penjualan {
+  idPenjualan      Int      @id @default(autoincrement()) @map("id_penjualan")
+  idKasir          Int      @map("id_kasir")
+  idPelanggan      Int?     @map("id_pelanggan")
+  noStruk          String   @unique @map("no_struk") @db.VarChar(100)
+  tanggalPenjualan DateTime @default(now()) @map("tanggal_penjualan") @db.DateTime(0)
+
+  totalHarga       Decimal  @map("total_harga") @db.Decimal(14, 2)
+  metodePembayaran String   @default("tunai") @map("metode_pembayaran") @db.VarChar(20)
+  diskonNominal    Decimal  @default(0) @map("diskon_nominal") @db.Decimal(14, 2)
+  totalBayar       Decimal  @map("total_bayar") @db.Decimal(14, 2)
+  jumlahBayar      Decimal  @map("jumlah_bayar") @db.Decimal(14, 2)
+  kembalian        Decimal  @default(0) @db.Decimal(14, 2)
+
+  kasir     Kasir      @relation(fields: [idKasir], references: [idKasir], onDelete: Restrict)
+  pelanggan Pelanggan? @relation(fields: [idPelanggan], references: [idPelanggan], onDelete: SetNull)
+  rincian   RincianPenjualan[]
+
+  @@index([tanggalPenjualan])
+  @@index([idPelanggan])
+  @@map("penjualan")
+}
+
+// 8. RINCIAN PEMBELIAN
+model RincianPembelian {
+  idRincianPembelian Int     @id @default(autoincrement()) @map("id_rincian_pembelian")
+  idPembelian        Int     @map("id_pembelian")
+  idProduk           Int     @map("id_produk")
+  jumlahBeli         Decimal @map("jumlah_beli") @db.Decimal(10, 3)
+  hargaBeli          Decimal @map("harga_beli") @db.Decimal(12, 2)
+  subtotal           Decimal @db.Decimal(14, 2)
+
+  pembelian Pembelian @relation(fields: [idPembelian], references: [idPembelian], onDelete: Cascade)
+  produk    Produk    @relation(fields: [idProduk], references: [idProduk], onDelete: Restrict)
+
+  @@unique([idPembelian, idProduk])
+  @@map("rincian_pembelian")
+}
+
+// 9. RINCIAN PENJUALAN
+model RincianPenjualan {
+  idRincianPenjualan Int     @id @default(autoincrement()) @map("id_rincian_penjualan")
+  idPenjualan        Int     @map("id_penjualan")
+  idProduk           Int     @map("id_produk")
+  jumlahJual         Decimal @map("jumlah_jual") @db.Decimal(10, 3)
+  hargaSatuan        Decimal @map("harga_satuan") @db.Decimal(12, 2)
+  subtotal           Decimal @db.Decimal(14, 2)
+
+  penjualan Penjualan @relation(fields: [idPenjualan], references: [idPenjualan], onDelete: Cascade)
+  produk    Produk    @relation(fields: [idProduk], references: [idProduk], onDelete: Restrict)
+
+  @@unique([idPenjualan, idProduk])
+  @@map("rincian_penjualan")
+}
