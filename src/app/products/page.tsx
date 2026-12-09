@@ -90,46 +90,24 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Read-Only Banner for Kasir */}
-      {!canManage && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-emerald-900">
-              Mode Kasir — Cek Katalog Produk (Read-Only)
-            </p>
-            <p className="text-xs text-emerald-700">
-              Anda dapat mencari produk, melihat gambar, memeriksa harga jual, dan mengecek ketersediaan stok. Pengelolaan data master produk dilakukan oleh akun Admin.
-            </p>
-          </div>
-          <Link href="/pos" className="shrink-0">
-            <Button size="sm">
-              <ShoppingCart className="h-4 w-4" />
-              Kembali ke POS
-            </Button>
-          </Link>
-        </div>
-      )}
-
+      
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Total Produk"
           value={formatNumber(products.length)}
-          helper={`${products.filter((p) => p.status_aktif).length} produk aktif`}
           icon={Package}
           tone="emerald"
         />
         <StatCard
           label="Produk Nonaktif"
           value={formatNumber(products.filter((p) => !p.status_aktif).length)}
-          helper="Tidak tampil di katalog POS"
           icon={Power}
           tone="slate"
         />
         <StatCard
           label="Total Stok Fisik"
           value={formatNumber(products.reduce((sum, p) => sum + p.jumlah_stok, 0))}
-          helper="Akumulasi seluruh unit barang"
           icon={Package}
           tone="sky"
         />

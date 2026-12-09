@@ -60,7 +60,6 @@ function MemberRegistrationForm({
       open
       onClose={onClose}
       title="Pendaftaran Member Baru"
-      subtitle="Cukup masukkan nama pelanggan dan nomor telepon aktif"
       size="sm"
       footer={
         <>
@@ -75,14 +74,7 @@ function MemberRegistrationForm({
       }
     >
       <form id="member-registration-form" onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 text-xs text-emerald-800">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-          <p className="leading-relaxed">
-            Member terdaftar langsung aktif dan berhak mendapat{' '}
-            <span className="font-bold">diskon 10%</span> untuk transaksi dengan subtotal di atas{' '}
-            <span className="font-bold">Rp200.000</span>.
-          </p>
-        </div>
+      
 
         {errorMsg && (
           <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
@@ -104,7 +96,7 @@ function MemberRegistrationForm({
               setNamaPelanggan(e.target.value);
               setErrorMsg('');
             }}
-            placeholder="Contoh: Ahmad Fauzi"
+            placeholder=""
             className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
           />
         </div>
@@ -121,7 +113,7 @@ function MemberRegistrationForm({
               setNoTelepon(e.target.value);
               setErrorMsg('');
             }}
-            placeholder="Contoh: 0812-3456-7890"
+            placeholder=""
             className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
           />
           <p className="mt-1 text-[11px] text-slate-400">
