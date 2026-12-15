@@ -9,6 +9,7 @@ import {
   Bell,
   ChevronDown,
   ChevronRight,
+  Lock,
   Menu,
   Package,
   ReceiptText,
@@ -43,9 +44,10 @@ const routeMetadata: Record<string, { title: string; breadcrumb: string }> = {
 
 interface HeaderProps {
   onOpenMobileMenu: () => void;
+  onRequestSwitchRole: (role: PersonaRole) => void;
 }
 
-export function Header({ onOpenMobileMenu }: HeaderProps) {
+export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const {
@@ -56,9 +58,7 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
     sales,
     purchases,
     activePersona,
-    setActivePersona,
     settings,
-    showToast,
   } = useSmartMart();
 
   const roleConfig = ROLE_CONFIGS[activePersona];
@@ -291,10 +291,7 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
   const handleSwitchPersona = (role: PersonaRole) => {
     setProfileOpen(false);
     if (role === activePersona) return;
-    setActivePersona(role);
-    const nextConfig = ROLE_CONFIGS[role];
-    showToast(`Beralih ke akun ${nextConfig.label} (${nextConfig.shortDesc}).`, 'info');
-    router.push(nextConfig.defaultRoute);
+    onRequestSwitchRole(role);
   };
 
   const searchDropdown = searchQuery.trim().length > 0 && (
@@ -552,8 +549,10 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
                           <p className="text-xs font-semibold">{info.label}</p>
                           <p className="text-[11px] text-slate-500">{info.shortDesc}</p>
                         </div>
-                        {selected && (
+                        {selected ? (
                           <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                        ) : (
+                          <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                         )}
                       </button>
                     );

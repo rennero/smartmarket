@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   Award,
   BarChart3,
@@ -78,12 +78,16 @@ const navGroups: NavGroup[] = [
 interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onRequestSwitchRole: (role: PersonaRole) => void;
 }
 
-export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
+export function Sidebar({
+  mobileOpen,
+  onCloseMobile,
+  onRequestSwitchRole,
+}: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { products, members, activePersona, setActivePersona, showToast } = useSmartMart();
+  const { products, members, activePersona } = useSmartMart();
 
   const roleConfig = ROLE_CONFIGS[activePersona];
 
@@ -103,11 +107,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
   const handleQuickSwitch = (role: PersonaRole) => {
     if (role === activePersona) return;
-    setActivePersona(role);
-    const nextConfig = ROLE_CONFIGS[role];
-    showToast(`Beralih ke akun ${nextConfig.label} (${nextConfig.shortDesc}).`, 'info');
-    router.push(nextConfig.defaultRoute);
-    onCloseMobile();
+    onRequestSwitchRole(role);
   };
 
   const sidebarContent = (
