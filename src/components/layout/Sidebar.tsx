@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn, getStockStatus } from '@/lib/utils';
-import { ALL_ROLES, canAccessPath, PersonaRole, ROLE_CONFIGS } from '@/lib/roles';
+import { canAccessPath, ROLE_CONFIGS } from '@/lib/roles';
 import { useSmartMart } from '@/context/SmartMartContext';
 
 interface NavItem {
@@ -78,13 +78,11 @@ const navGroups: NavGroup[] = [
 interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
-  onRequestSwitchRole: (role: PersonaRole) => void;
 }
 
 export function Sidebar({
   mobileOpen,
   onCloseMobile,
-  onRequestSwitchRole,
 }: SidebarProps) {
   const pathname = usePathname();
   const { products, members, activePersona } = useSmartMart();
@@ -105,11 +103,6 @@ export function Sidebar({
       .filter((group) => group.items.length > 0);
   }, [activePersona]);
 
-  const handleQuickSwitch = (role: PersonaRole) => {
-    if (role === activePersona) return;
-    onRequestSwitchRole(role);
-  };
-
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">
       {/* Brand */}
@@ -126,14 +119,9 @@ export function Sidebar({
             height={36}
             className="h-9 w-9 rounded-xl shadow-xs transition-transform group-hover:scale-105"
           />
-          <div className="leading-tight">
-            <span className="block text-base font-bold tracking-tight text-slate-900">
-              Smart<span className="text-emerald-600">Mart</span>
-            </span>
-            <span className="block text-[11px] font-medium text-slate-400">
-              Supermarket System
-            </span>
-          </div>
+          <span className="block text-base font-bold tracking-tight text-slate-900">
+            Smart<span className="text-emerald-600">Mart</span>
+          </span>
         </Link>
         <button
           type="button"
@@ -213,35 +201,6 @@ export function Sidebar({
           </div>
         ))}
       </nav>
-
-      {/* Role Switcher & Store Info Footer */}
-      <div className="shrink-0 border-t border-slate-100 p-3.5 space-y-2.5">
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5">
-          <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Pilih Akun Akses
-          </p>
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-white p-1 border border-slate-200/70">
-            {ALL_ROLES.map((role) => (
-              <button
-                key={role}
-                type="button"
-                onClick={() => handleQuickSwitch(role)}
-                className={cn(
-                  'rounded-md py-1 text-[11px] font-semibold transition-colors cursor-pointer',
-                  activePersona === role
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                )}
-              >
-                {role}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1.5 px-1 text-[11px] text-slate-500 leading-snug">
-            {roleConfig.shortDesc}
-          </p>
-        </div>
-      </div>
     </div>
   );
 

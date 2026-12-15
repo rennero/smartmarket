@@ -5,7 +5,7 @@ import { SmartMartProvider } from '@/context/SmartMartContext';
 import { AppShell } from '@/components/layout/AppShell';
 
 export const metadata: Metadata = {
-  title: 'SmartMart — Supermarket Information System',
+  title: 'SmartMart',
   description:
     'Sistem informasi manajemen supermarket berbasis web untuk pengelolaan produk, kategori, stok, pembelian, kasir, dan Point of Sale.',
 };

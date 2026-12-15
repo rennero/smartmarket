@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import { RoleEntryGate } from '@/components/layout/RoleEntryGate';
 
 export default function HomePage() {
-  redirect('/dashboard');
+  return <RoleEntryGate />;
 }

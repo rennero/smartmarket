@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronRight,
   Lock,
+  LogOut,
   Menu,
   Package,
   ReceiptText,
@@ -26,28 +27,29 @@ import { ALL_ROLES, canAccessPath, PersonaRole, ROLE_CONFIGS } from '@/lib/roles
 import { formatMemberId, normalizePhoneNumber } from '@/lib/membership';
 import { cn, formatRupiah, getStockStatus } from '@/lib/utils';
 
-const routeMetadata: Record<string, { title: string; breadcrumb: string }> = {
-  '/dashboard': { title: 'Dashboard Operasional', breadcrumb: 'Ringkasan Omzet & Stok' },
-  '/products': { title: 'Products', breadcrumb: 'Manajemen Produk' },
-  '/categories': { title: 'Categories', breadcrumb: 'Manajemen Kategori' },
-  '/inventory': { title: 'Inventory', breadcrumb: 'Pemantauan Stok' },
-  '/purchases': { title: 'Purchases', breadcrumb: 'Pembelian Barang' },
-  '/suppliers': { title: 'Suppliers', breadcrumb: 'Manajemen Pemasok' },
-  '/customers': { title: 'Customers', breadcrumb: 'Manajemen Pelanggan' },
-  '/members': { title: 'Members', breadcrumb: 'Manajemen Membership Pelanggan' },
-  '/cashiers': { title: 'Cashiers', breadcrumb: 'Manajemen Kasir' },
-  '/pos': { title: 'Point of Sale', breadcrumb: 'Kasir & Transaksi' },
-  '/sales': { title: 'Sales History', breadcrumb: 'Riwayat Penjualan' },
-  '/reports': { title: 'Reports', breadcrumb: 'Laporan Supermarket' },
-  '/settings': { title: 'Settings', breadcrumb: 'Pengaturan Sistem' },
+const routeMetadata: Record<string, { title: string }> = {
+  '/dashboard': { title: 'Dashboard Operasional' },
+  '/products': { title: 'Products' },
+  '/categories': { title: 'Categories' },
+  '/inventory': { title: 'Inventory' },
+  '/purchases': { title: 'Purchases' },
+  '/suppliers': { title: 'Suppliers' },
+  '/customers': { title: 'Customers' },
+  '/members': { title: 'Members' },
+  '/cashiers': { title: 'Cashiers' },
+  '/pos': { title: 'Point of Sale' },
+  '/sales': { title: 'Sales History' },
+  '/reports': { title: 'Reports' },
+  '/settings': { title: 'Settings' },
 };
 
 interface HeaderProps {
   onOpenMobileMenu: () => void;
   onRequestSwitchRole: (role: PersonaRole) => void;
+  onLogout: () => void;
 }
 
-export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
+export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: HeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const {
@@ -58,7 +60,6 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
     sales,
     purchases,
     activePersona,
-    settings,
   } = useSmartMart();
 
   const roleConfig = ROLE_CONFIGS[activePersona];
@@ -99,7 +100,6 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
       const sale = sales.find((s) => s.id_penjualan === id);
       return {
         title: sale ? sale.no_struk : 'Detail Transaksi',
-        breadcrumb: 'Rincian Penjualan',
         parent: { title: 'Sales History', href: '/sales' },
       };
     }
@@ -108,7 +108,6 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
       const pur = purchases.find((p) => p.id_pembelian === id);
       return {
         title: pur ? pur.no_faktur : 'Detail Pembelian',
-        breadcrumb: 'Rincian Pembelian',
         parent: { title: 'Purchases', href: '/purchases' },
       };
     }
@@ -117,21 +116,18 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
       const mem = members.find((m) => m.id_pelanggan === id);
       return {
         title: mem ? mem.nama_pelanggan : 'Detail Member',
-        breadcrumb: mem ? formatMemberId(mem.id_pelanggan) : 'Informasi Membership',
         parent: { title: 'Members', href: '/members' },
       };
     }
     if (pathname === '/products' && activePersona === 'Kasir') {
       return {
         title: 'Cek Produk',
-        breadcrumb: 'Informasi Harga & Stok Produk',
         parent: null,
       };
     }
     if (pathname === '/sales' && activePersona === 'Owner') {
       return {
         title: 'Omzet & Penjualan',
-        breadcrumb: 'Riwayat Pendapatan Transaksi',
         parent: null,
       };
     }
@@ -140,7 +136,7 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
     );
     return matchedKey
       ? { ...routeMetadata[matchedKey], parent: null }
-      : { title: 'SmartMart', breadcrumb: 'Supermarket Information System', parent: null };
+      : { title: 'SmartMart', parent: null };
   }, [activePersona, members, pathname, purchases, sales]);
 
   const stockAlerts = useMemo(() => {
@@ -371,10 +367,7 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
               </span>
             </div>
             <h1 className="truncate text-base font-bold text-slate-900 sm:text-lg leading-tight">
-              {currentRoute.title}{' '}
-              <span className="hidden font-normal text-slate-400 sm:inline">
-                — {currentRoute.breadcrumb}
-              </span>
+              {currentRoute.title}
             </h1>
           </div>
         </div>
@@ -516,21 +509,14 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
                 <User className="h-4 w-4" />
               </div>
-              <div className="hidden sm:block leading-tight">
-                <p className="text-xs font-semibold text-slate-800">Akun {activePersona}</p>
-                <p className="text-[10px] text-slate-400">{settings.nama_toko}</p>
-              </div>
+              <p className="hidden text-xs font-semibold text-slate-800 sm:block">
+                Akun {activePersona}
+              </p>
               <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-11 z-40 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                <div className="border-b border-slate-100 px-4 py-3">
-                  <p className="text-xs font-semibold text-slate-900">Beralih Akun Pengguna</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Setiap akun hanya dapat mengakses menu sesuai hak operasionalnya
-                  </p>
-                </div>
+              <div className="absolute right-0 top-11 z-40 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
                 <div className="p-1.5 space-y-1">
                   {ALL_ROLES.map((role) => {
                     const info = ROLE_CONFIGS[role];
@@ -545,10 +531,7 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
                           selected ? 'bg-emerald-50 text-emerald-800' : 'hover:bg-slate-50'
                         )}
                       >
-                        <div className="pr-2">
-                          <p className="text-xs font-semibold">{info.label}</p>
-                          <p className="text-[11px] text-slate-500">{info.shortDesc}</p>
-                        </div>
+                        <p className="text-xs font-semibold">{info.label}</p>
                         {selected ? (
                           <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
                         ) : (
@@ -557,6 +540,19 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole }: HeaderProps) {
                       </button>
                     );
                   })}
+                </div>
+                <div className="border-t border-slate-100 p-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      onLogout();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4 shrink-0" />
+                    <span>Keluar ke Pilih Role</span>
+                  </button>
                 </div>
               </div>
             )}

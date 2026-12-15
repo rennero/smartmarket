@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { AlertCircle, Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { PersonaRole, ROLE_CONFIGS } from '@/lib/roles';
@@ -78,8 +78,9 @@ function RoleVerificationForm({
         if (!isVerifying) onClose();
       }}
       title={`Verifikasi Akun ${roleConfig.label}`}
-      subtitle={`Masukkan kode verifikasi untuk beralih ke akun ${roleConfig.label}`}
       size="sm"
+      centeredHeader
+      centeredFooter
       footer={
         <>
           <Button variant="outline" disabled={isVerifying} onClick={onClose}>
@@ -93,18 +94,6 @@ function RoleVerificationForm({
       }
     >
       <form id="role-verification-form" onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
-            <KeyRound className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-emerald-950">Akun Tujuan: {roleConfig.label}</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-emerald-800/90">
-              {roleConfig.shortDesc}
-            </p>
-          </div>
-        </div>
-
         {errorMsg && (
           <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />

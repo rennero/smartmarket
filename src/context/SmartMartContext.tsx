@@ -59,18 +59,46 @@ import { ALL_ROLES, type PersonaRole } from '@/lib/roles';
 export type { PersonaRole };
 
 const ACTIVE_PERSONA_STORAGE_KEY = 'smartmart_active_persona';
+const VERIFIED_PERSONA_STORAGE_KEY = 'smartmart_verified_role';
 const DEFAULT_PERSONA: PersonaRole = 'Owner';
 
 let fallbackPersona: PersonaRole = DEFAULT_PERSONA;
+let fallbackVerifiedPersona: PersonaRole | null = null;
 const personaListeners = new Set<() => void>();
 
 function isValidPersonaRole(value: unknown): value is PersonaRole {
   return typeof value === 'string' && ALL_ROLES.includes(value as PersonaRole);
 }
 
+function getVerifiedPersonaClientSnapshot(): PersonaRole | null {
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = window.sessionStorage.getItem(VERIFIED_PERSONA_STORAGE_KEY);
+      if (isValidPersonaRole(stored)) {
+        fallbackVerifiedPersona = stored;
+        return stored;
+      }
+      fallbackVerifiedPersona = null;
+      return null;
+    } catch {
+      return fallbackVerifiedPersona;
+    }
+  }
+  return null;
+}
+
+function getVerifiedPersonaServerSnapshot(): PersonaRole | null {
+  return null;
+}
+
 function getPersonaClientSnapshot(): PersonaRole {
   if (typeof window !== 'undefined') {
     try {
+      const verified = window.sessionStorage.getItem(VERIFIED_PERSONA_STORAGE_KEY);
+      if (isValidPersonaRole(verified)) {
+        fallbackPersona = verified;
+        return verified;
+      }
       const stored = window.sessionStorage.getItem(ACTIVE_PERSONA_STORAGE_KEY);
       if (isValidPersonaRole(stored)) {
         fallbackPersona = stored;
@@ -97,10 +125,28 @@ function subscribePersona(listener: () => void): () => void {
 function persistActivePersona(nextPersona: PersonaRole): void {
   if (!isValidPersonaRole(nextPersona)) return;
   fallbackPersona = nextPersona;
+  fallbackVerifiedPersona = nextPersona;
   if (typeof window !== 'undefined') {
     try {
-      // Hanya menyimpan key role; tidak pernah menyentuh key lain seperti idKasir
+      // Hanya menyimpan key role & verifikasi; tidak pernah menyentuh key lain seperti idKasir
       window.sessionStorage.setItem(ACTIVE_PERSONA_STORAGE_KEY, nextPersona);
+      window.sessionStorage.setItem(VERIFIED_PERSONA_STORAGE_KEY, nextPersona);
+    } catch {
+      // Abaikan jika sessionStorage dibatasi browser
+    }
+  }
+  for (const listener of personaListeners) {
+    listener();
+  }
+}
+
+function clearVerifiedPersona(): void {
+  fallbackVerifiedPersona = null;
+  if (typeof window !== 'undefined') {
+    try {
+      // Hanya membersihkan sesi role; tidak menyentuh key lain seperti idKasir
+      window.sessionStorage.removeItem(VERIFIED_PERSONA_STORAGE_KEY);
+      window.sessionStorage.removeItem(ACTIVE_PERSONA_STORAGE_KEY);
     } catch {
       // Abaikan jika sessionStorage dibatasi browser
     }
@@ -159,10 +205,12 @@ interface SmartMartContextValue {
   settings: StoreSettings;
   activePersona: PersonaRole;
   isPersonaHydrated: boolean;
+  isRoleAuthenticated: boolean;
   isLoadingData: boolean;
   dataError: string | null;
   toasts: ToastItem[];
   setActivePersona: (persona: PersonaRole) => void;
+  logoutPersona: () => void;
   showToast: (message: string, type?: ToastType) => void;
   dismissToast: (id: string) => void;
   refreshData: () => Promise<void>;
@@ -413,13 +461,22 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
     getPersonaClientSnapshot,
     getPersonaServerSnapshot
   );
+  const verifiedPersona = useSyncExternalStore(
+    subscribePersona,
+    getVerifiedPersonaClientSnapshot,
+    getVerifiedPersonaServerSnapshot
+  );
   const isPersonaHydrated = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
+  const isRoleAuthenticated = verifiedPersona !== null;
   const setActivePersona = useCallback((persona: PersonaRole) => {
     persistActivePersona(persona);
+  }, []);
+  const logoutPersona = useCallback(() => {
+    clearVerifiedPersona();
   }, []);
   const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -478,6 +535,10 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
   }, [applyHydratedDataset]);
 
   useEffect(() => {
+    if (!isPersonaHydrated || !isRoleAuthenticated) {
+      return;
+    }
+
     let active = true;
     const controller = new AbortController();
 
@@ -499,7 +560,7 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
       active = false;
       controller.abort();
     };
-  }, [applyHydratedDataset]);
+  }, [applyHydratedDataset, isPersonaHydrated, isRoleAuthenticated]);
 
   // Categories CRUD (MySQL via /api/categories)
   const addCategory = useCallback(
@@ -1599,10 +1660,12 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
       settings,
       activePersona,
       isPersonaHydrated,
+      isRoleAuthenticated,
       isLoadingData,
       dataError,
       toasts,
       setActivePersona,
+      logoutPersona,
       showToast,
       dismissToast,
       refreshData,
@@ -1650,10 +1713,12 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
       settings,
       activePersona,
       isPersonaHydrated,
+      isRoleAuthenticated,
       isLoadingData,
       dataError,
       toasts,
       setActivePersona,
+      logoutPersona,
       showToast,
       dismissToast,
       refreshData,

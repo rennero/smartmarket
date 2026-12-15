@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
+import { RoleEntryGate } from '@/components/layout/RoleEntryGate';
 import { RoleVerificationModal } from '@/components/layout/RoleVerificationModal';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useSmartMart } from '@/context/SmartMartContext';
@@ -14,16 +15,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [pendingRole, setPendingRole] = useState<PersonaRole | null>(null);
   const pathname = usePathname();
   const router = useRouter();
-  const { activePersona, isPersonaHydrated, setActivePersona, showToast } = useSmartMart();
+  const {
+    activePersona,
+    isPersonaHydrated,
+    isRoleAuthenticated,
+    setActivePersona,
+    logoutPersona,
+    showToast,
+  } = useSmartMart();
 
+  const isEntryPage = pathname === '/';
+  const isReadyAndAuthed = isPersonaHydrated && isRoleAuthenticated;
   const isAllowed = canAccessPath(activePersona, pathname);
   const currentConfig = ROLE_CONFIGS[activePersona];
 
   useEffect(() => {
-    if (isPersonaHydrated && !isAllowed && pathname !== currentConfig.defaultRoute) {
+    if (isEntryPage || !isPersonaHydrated) return;
+
+    if (!isRoleAuthenticated) {
+      router.replace('/');
+      return;
+    }
+
+    if (!isAllowed && pathname !== currentConfig.defaultRoute) {
       router.replace(currentConfig.defaultRoute);
     }
-  }, [currentConfig.defaultRoute, isAllowed, isPersonaHydrated, pathname, router]);
+  }, [
+    currentConfig.defaultRoute,
+    isAllowed,
+    isEntryPage,
+    isPersonaHydrated,
+    isRoleAuthenticated,
+    pathname,
+    router,
+  ]);
 
   const handleRequestSwitchRole = (role: PersonaRole) => {
     if (role === activePersona) return;
@@ -39,29 +64,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push(nextConfig.defaultRoute);
   };
 
+  const handleLogout = () => {
+    setMobileOpen(false);
+    setPendingRole(null);
+    logoutPersona();
+    showToast('Anda telah keluar. Pilih role untuk masuk kembali.', 'info');
+    router.replace('/');
+  };
+
+  if (isEntryPage) {
+    return (
+      <>
+        {children}
+        <ToastContainer />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Sidebar
-        mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
-        onRequestSwitchRole={handleRequestSwitchRole}
-      />
-
-      <div className="flex min-h-screen flex-col lg:pl-64">
-        <Header
-          onOpenMobileMenu={() => setMobileOpen(true)}
-          onRequestSwitchRole={handleRequestSwitchRole}
+      {isReadyAndAuthed && (
+        <Sidebar
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
         />
+      )}
+
+      <div className={isReadyAndAuthed ? 'flex min-h-screen flex-col lg:pl-64' : 'hidden'}>
+        {isReadyAndAuthed && (
+          <Header
+            onOpenMobileMenu={() => setMobileOpen(true)}
+            onRequestSwitchRole={handleRequestSwitchRole}
+            onLogout={handleLogout}
+          />
+        )}
         <main className="flex-1 p-4 sm:p-6 lg:p-7">
-          <div className={isAllowed ? 'mx-auto w-full max-w-7xl' : 'hidden'}>{children}</div>
+          <div className={isReadyAndAuthed && isAllowed ? 'mx-auto w-full max-w-7xl' : 'hidden'}>
+            {children}
+          </div>
         </main>
       </div>
 
-      <RoleVerificationModal
-        targetRole={pendingRole}
-        onClose={() => setPendingRole(null)}
-        onVerified={handleVerifiedRoleSwitch}
-      />
+      {!isPersonaHydrated && (
+        <div className="fixed inset-0 z-40 bg-slate-50" aria-busy="true" />
+      )}
+
+      {isPersonaHydrated && !isRoleAuthenticated && <RoleEntryGate />}
+
+      {isReadyAndAuthed && (
+        <RoleVerificationModal
+          targetRole={pendingRole}
+          onClose={() => setPendingRole(null)}
+          onVerified={handleVerifiedRoleSwitch}
+        />
+      )}
 
       <ToastContainer />
     </div>
