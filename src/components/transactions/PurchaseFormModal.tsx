@@ -30,12 +30,24 @@ function PurchaseFormInner({
   onClose: () => void;
   preselectedProductId?: number | null;
 }) {
-  const { suppliers, products, purchases, createPurchase, showToast } = useSmartMart();
+  const {
+    suppliers,
+    products,
+    isCategoryDeleted,
+    purchases,
+    createPurchase,
+    showToast,
+  } = useSmartMart();
+
+  const purchasableProducts = useMemo(
+    () => products.filter((p) => !p.is_deleted && !isCategoryDeleted(p.id_kategori)),
+    [isCategoryDeleted, products]
+  );
 
   const initialProduct =
     (preselectedProductId
-      ? products.find((p) => p.id_produk === preselectedProductId)
-      : null) ?? products[0];
+      ? purchasableProducts.find((p) => p.id_produk === preselectedProductId)
+      : null) ?? purchasableProducts[0];
 
   const [idPemasok, setIdPemasok] = useState<number>(suppliers[0]?.id_pemasok ?? 0);
   const [noFaktur, setNoFaktur] = useState(() =>
@@ -275,10 +287,10 @@ function PurchaseFormInner({
                 onChange={(e) => handleSelectProduct(Number(e.target.value))}
                 className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none"
               >
-                {products.length === 0 ? (
-                  <option value={0}>Belum ada produk (tambahkan di menu Products)</option>
+                {purchasableProducts.length === 0 ? (
+                  <option value={0}>Belum ada produk dengan kategori aktif</option>
                 ) : (
-                  products.map((prod) => (
+                  purchasableProducts.map((prod) => (
                     <option key={prod.id_produk} value={prod.id_produk}>
                       [{prod.kode_produk}] {prod.nama_produk} (Stok: {prod.jumlah_stok})
                     </option>

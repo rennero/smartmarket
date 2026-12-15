@@ -23,7 +23,11 @@ export async function GET(_request: Request, { params }: Context) {
                 pemasok: true,
                 rincian: {
                     include: {
-                        produk: true,
+                        produk: {
+                            include: {
+                                kategori: true,
+                            },
+                        },
                     },
                     orderBy: {
                         idRincianPembelian: "asc",

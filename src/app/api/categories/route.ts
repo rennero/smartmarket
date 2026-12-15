@@ -1,18 +1,32 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// GET: Mengambil semua kategori
-export async function GET() {
+// GET: Mengambil kategori aktif (default: isDeleted = false), atau terhapus (?deletedOnly=true) / semua (?includeDeleted=true)
+export async function GET(request: Request) {
     try {
+        const url = new URL(request.url);
+        const deletedOnly = url.searchParams.get("deletedOnly") === "true";
+        const includeDeleted = url.searchParams.get("includeDeleted") === "true";
+
+        const where = deletedOnly
+            ? { isDeleted: true }
+            : includeDeleted
+              ? {}
+              : { isDeleted: false };
+
         const categories = await prisma.kategori.findMany({
+            where,
             orderBy: {
                 namaKategori: "asc",
             },
             include: {
                 _count: {
                     select: {
-                        produk: true,
+                        produk: {
+                            where: {
+                                isDeleted: false,
+                            },
+                        },
                     },
                 },
             },
@@ -29,7 +43,7 @@ export async function GET() {
     }
 }
 
-// POST: Menambahkan kategori
+// POST: Menambahkan kategori baru
 export async function POST(request: Request) {
     try {
         const body = await request.json();
@@ -43,10 +57,27 @@ export async function POST(request: Request) {
             );
         }
 
+        // Validasi duplikasi hanya terhadap kategori yang masih aktif (isDeleted = false)
+        const existingActive = await prisma.kategori.findFirst({
+            where: {
+                namaKategori,
+                isDeleted: false,
+            },
+            select: { idKategori: true, namaKategori: true },
+        });
+
+        if (existingActive) {
+            return NextResponse.json(
+                { message: `Kategori "${existingActive.namaKategori}" sudah terdaftar.` },
+                { status: 409 }
+            );
+        }
+
         const category = await prisma.kategori.create({
             data: {
                 namaKategori,
                 deskripsi: body.deskripsi?.trim() || null,
+                isDeleted: false,
             },
         });
 
@@ -55,7 +86,7 @@ export async function POST(request: Request) {
         console.error("POST categories error:", error);
 
         return NextResponse.json(
-            { message: "Kategori gagal ditambahkan atau sudah tersedia" },
+            { message: "Gagal menambahkan kategori." },
             { status: 400 }
         );
     }

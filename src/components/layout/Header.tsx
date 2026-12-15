@@ -54,6 +54,7 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: Head
   const router = useRouter();
   const {
     products,
+    isCategoryDeleted,
     suppliers,
     customers,
     members,
@@ -167,6 +168,9 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: Head
       : '/inventory';
 
     for (const p of products) {
+      if (activePersona === 'Kasir' && isCategoryDeleted(p.id_kategori)) {
+        continue;
+      }
       if (
         p.nama_produk.toLowerCase().includes(q) ||
         p.kode_produk.toLowerCase().includes(q) ||
@@ -266,7 +270,17 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: Head
     }
 
     return matches.slice(0, 7);
-  }, [activePersona, customers, members, products, purchases, sales, searchQuery, suppliers]);
+  }, [
+    activePersona,
+    customers,
+    isCategoryDeleted,
+    members,
+    products,
+    purchases,
+    sales,
+    searchQuery,
+    suppliers,
+  ]);
 
   const kindIcon = {
     Produk: Package,

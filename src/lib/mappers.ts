@@ -26,6 +26,7 @@ export interface ApiCategoryRow {
   idKategori: number | string;
   namaKategori: string;
   deskripsi?: string | null;
+  isDeleted?: boolean;
 }
 
 export interface ApiProductRow {
@@ -39,7 +40,9 @@ export interface ApiProductRow {
   jumlahStok: number | string;
   stokMinimum: number | string;
   statusAktif: boolean;
+  isDeleted?: boolean;
   gambarProduk?: string | null;
+  kategori?: ApiCategoryRow | null;
 }
 
 export interface ApiSupplierRow {
@@ -78,6 +81,7 @@ export interface ApiPurchaseDetailRow {
   jumlahBeli: number | string;
   hargaBeli: number | string;
   subtotal: number | string;
+  produk?: ApiProductRow | null;
 }
 
 export interface ApiPurchaseRow {
@@ -97,6 +101,7 @@ export interface ApiSaleDetailRow {
   jumlahJual: number | string;
   hargaSatuan: number | string;
   subtotal: number | string;
+  produk?: ApiProductRow | null;
 }
 
 export interface ApiSaleRow {
@@ -125,6 +130,7 @@ export function mapApiCategory(row: ApiCategoryRow): Kategori {
     id_kategori: Number(row.idKategori),
     nama_kategori: String(row.namaKategori),
     deskripsi: row.deskripsi ?? undefined,
+    is_deleted: Boolean(row.isDeleted ?? false),
   };
 }
 
@@ -147,6 +153,7 @@ export function mapApiProduct(
     jumlah_stok: Number(row.jumlahStok),
     stok_minimum: Number(row.stokMinimum),
     status_aktif: Boolean(row.statusAktif),
+    is_deleted: Boolean(row.isDeleted ?? false),
     gambar_produk: localImagePreview || row.gambarProduk || undefined,
   };
 }
@@ -199,6 +206,8 @@ export function mapApiCashier(row: ApiCashierRow): Kasir {
 export function mapApiPurchase(row: ApiPurchaseRow): {
   purchase: Pembelian;
   details: RincianPembelian[];
+  referencedProducts: Produk[];
+  referencedCategories: Kategori[];
 } {
   const purchase: Pembelian = {
     id_pembelian: Number(row.idPembelian),
@@ -209,22 +218,34 @@ export function mapApiPurchase(row: ApiPurchaseRow): {
     keterangan: row.keterangan ?? undefined,
   };
 
-  const details: RincianPembelian[] = (row.rincian ?? []).map((item) => ({
-    id_rincian_pembelian: Number(item.idRincianPembelian),
-    id_pembelian: Number(item.idPembelian),
-    id_produk: Number(item.idProduk),
-    jumlah_beli: Number(item.jumlahBeli),
-    harga_beli: Number(item.hargaBeli),
-    subtotal: Number(item.subtotal),
-  }));
+  const referencedProducts: Produk[] = [];
+  const referencedCategories: Kategori[] = [];
+  const details: RincianPembelian[] = (row.rincian ?? []).map((item) => {
+    if (item.produk) {
+      referencedProducts.push(mapApiProduct(item.produk));
+      if (item.produk.kategori) {
+        referencedCategories.push(mapApiCategory(item.produk.kategori));
+      }
+    }
+    return {
+      id_rincian_pembelian: Number(item.idRincianPembelian),
+      id_pembelian: Number(item.idPembelian),
+      id_produk: Number(item.idProduk),
+      jumlah_beli: Number(item.jumlahBeli),
+      harga_beli: Number(item.hargaBeli),
+      subtotal: Number(item.subtotal),
+    };
+  });
 
-  return { purchase, details };
+  return { purchase, details, referencedProducts, referencedCategories };
 }
 
 export function mapApiSale(row: ApiSaleRow): {
   sale: Penjualan;
   details: RincianPenjualan[];
   discountMeta?: SaleDiscountMeta;
+  referencedProducts: Produk[];
+  referencedCategories: Kategori[];
 } {
   const rawSubtotal = Number(row.totalHarga);
   const discountAmount = Number(row.diskonNominal ?? 0);
@@ -244,14 +265,24 @@ export function mapApiSale(row: ApiSaleRow): {
     jumlah_bayar: Number(row.jumlahBayar),
   };
 
-  const details: RincianPenjualan[] = (row.rincian ?? []).map((item) => ({
-    id_rincian_penjualan: Number(item.idRincianPenjualan),
-    id_penjualan: Number(item.idPenjualan),
-    id_produk: Number(item.idProduk),
-    jumlah_jual: Number(item.jumlahJual),
-    harga_satuan: Number(item.hargaSatuan),
-    subtotal: Number(item.subtotal),
-  }));
+  const referencedProducts: Produk[] = [];
+  const referencedCategories: Kategori[] = [];
+  const details: RincianPenjualan[] = (row.rincian ?? []).map((item) => {
+    if (item.produk) {
+      referencedProducts.push(mapApiProduct(item.produk));
+      if (item.produk.kategori) {
+        referencedCategories.push(mapApiCategory(item.produk.kategori));
+      }
+    }
+    return {
+      id_rincian_penjualan: Number(item.idRincianPenjualan),
+      id_penjualan: Number(item.idPenjualan),
+      id_produk: Number(item.idProduk),
+      jumlah_jual: Number(item.jumlahJual),
+      harga_satuan: Number(item.hargaSatuan),
+      subtotal: Number(item.subtotal),
+    };
+  });
 
   const discountMeta: SaleDiscountMeta | undefined =
     discountAmount > 0
@@ -264,5 +295,5 @@ export function mapApiSale(row: ApiSaleRow): {
         }
       : undefined;
 
-  return { sale, details, discountMeta };
+  return { sale, details, discountMeta, referencedProducts, referencedCategories };
 }

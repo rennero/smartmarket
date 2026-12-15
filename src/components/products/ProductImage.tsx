@@ -132,11 +132,9 @@ export function ProductImage({
   size = 'sm',
   className,
 }: ProductImageProps) {
-  const { categories } = useSmartMart();
+  const { resolveCategory } = useSmartMart();
   const categoryName =
-    categoryId > 0
-      ? categories.find((c) => c.id_kategori === categoryId)?.nama_kategori ?? ''
-      : '';
+    categoryId > 0 ? resolveCategory(categoryId)?.nama_kategori ?? '' : '';
 
   const paletteIndex =
     categoryId > 0 ? (categoryId - 1) % categoryPalette.length : -1;

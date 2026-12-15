@@ -22,6 +22,13 @@ export async function GET() {
                 kasir: true,
                 pelanggan: true,
                 rincian: {
+                    include: {
+                        produk: {
+                            include: {
+                                kategori: true,
+                            },
+                        },
+                    },
                     orderBy: {
                         idRincianPenjualan: "asc",
                     },
@@ -134,6 +141,7 @@ export async function POST(request: Request) {
             const productIds = mergedItems.map((i) => i.idProduk);
             const dbProducts = await tx.produk.findMany({
                 where: { idProduk: { in: productIds } },
+                include: { kategori: true },
             });
             const productMap = new Map(dbProducts.map((p) => [p.idProduk, p]));
 
@@ -149,6 +157,16 @@ export async function POST(request: Request) {
                 if (!prod) {
                     throw new SaleValidationError(
                         "Terdapat produk yang tidak ditemukan di katalog."
+                    );
+                }
+                if (prod.isDeleted) {
+                    throw new SaleValidationError(
+                        `Produk "${prod.namaProduk}" sudah dihapus dari katalog dan tidak dapat digunakan dalam transaksi baru.`
+                    );
+                }
+                if (prod.kategori?.isDeleted) {
+                    throw new SaleValidationError(
+                        `Produk "${prod.namaProduk}" tidak dapat dijual karena kategorinya ("${prod.kategori.namaKategori}") sudah dihapus.`
                     );
                 }
                 if (!prod.statusAktif) {
@@ -255,6 +273,13 @@ export async function POST(request: Request) {
                     kasir: true,
                     pelanggan: true,
                     rincian: {
+                        include: {
+                            produk: {
+                                include: {
+                                    kategori: true,
+                                },
+                            },
+                        },
                         orderBy: {
                             idRincianPenjualan: "asc",
                         },

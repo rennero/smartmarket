@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
 import {
   Edit3,
   Eye,
@@ -11,7 +10,6 @@ import {
   Plus,
   Power,
   Search,
-  ShoppingCart,
   Trash2,
 } from 'lucide-react';
 import { useSmartMart } from '@/context/SmartMartContext';
@@ -31,6 +29,8 @@ export default function ProductsPage() {
   const {
     products,
     categories,
+    resolveCategory,
+    isCategoryDeleted,
     activePersona,
     deleteProduct,
     toggleProductStatus,
@@ -47,16 +47,18 @@ export default function ProductsPage() {
   const [editingProduct, setEditingProduct] = useState<Produk | null>(null);
   const [detailProduct, setDetailProduct] = useState<Produk | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Produk | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  const categoryNameMap = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const c of categories) map.set(c.id_kategori, c.nama_kategori);
-    return map;
-  }, [categories]);
+  // Kasir hanya melihat produk yang kategorinya aktif; Admin tetap melihat semua produk non-deleted
+  const visibleProducts = useMemo(
+    () =>
+      canManage ? products : products.filter((p) => !isCategoryDeleted(p.id_kategori)),
+    [canManage, isCategoryDeleted, products]
+  );
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
+    return visibleProducts.filter((p) => {
       const matchQuery =
         !q ||
         p.nama_produk.toLowerCase().includes(q) ||
@@ -70,7 +72,7 @@ export default function ProductsPage() {
         (statusFilter === 'inactive' && !p.status_aktif);
       return matchQuery && matchCategory && matchStatus;
     });
-  }, [categoryFilter, products, search, statusFilter]);
+  }, [categoryFilter, search, statusFilter, visibleProducts]);
 
   const openAdd = () => {
     setEditingProduct(null);
@@ -83,9 +85,14 @@ export default function ProductsPage() {
   };
 
   const handleConfirmDelete = async () => {
-    if (!deletingProduct) return;
-    await deleteProduct(deletingProduct.id_produk);
-    setDeletingProduct(null);
+    if (!deletingProduct || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deleteProduct(deletingProduct.id_produk);
+      setDeletingProduct(null);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -95,19 +102,19 @@ export default function ProductsPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Total Produk"
-          value={formatNumber(products.length)}
+          value={formatNumber(visibleProducts.length)}
           icon={Package}
           tone="emerald"
         />
         <StatCard
           label="Produk Nonaktif"
-          value={formatNumber(products.filter((p) => !p.status_aktif).length)}
+          value={formatNumber(visibleProducts.filter((p) => !p.status_aktif).length)}
           icon={Power}
           tone="slate"
         />
         <StatCard
           label="Total Stok Fisik"
-          value={formatNumber(products.reduce((sum, p) => sum + p.jumlah_stok, 0))}
+          value={formatNumber(visibleProducts.reduce((sum, p) => sum + p.jumlah_stok, 0))}
           icon={Package}
           tone="sky"
         />
@@ -252,7 +259,10 @@ export default function ProductsPage() {
                       <span className="font-mono font-semibold text-slate-500">
                         {prod.kode_produk}
                       </span>
-                      <span>{categoryNameMap.get(prod.id_kategori) ?? '-'}</span>
+                      <span className="truncate">
+                        {resolveCategory(prod.id_kategori)?.nama_kategori ?? '-'}
+                        {isCategoryDeleted(prod.id_kategori) ? ' (Dihapus)' : ''}
+                      </span>
                     </div>
                     <h3 className="mt-1 line-clamp-2 text-sm font-bold text-slate-900">
                       {prod.nama_produk}
@@ -373,7 +383,12 @@ export default function ProductsPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3.5 text-xs text-slate-600">
-                        {categoryNameMap.get(prod.id_kategori) ?? '-'}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{resolveCategory(prod.id_kategori)?.nama_kategori ?? '-'}</span>
+                          {isCategoryDeleted(prod.id_kategori) && (
+                            <Badge variant="warning">Kategori Dihapus</Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3.5 text-xs font-medium text-slate-700">
                         {prod.satuan}
@@ -470,7 +485,7 @@ export default function ProductsPage() {
           </div>
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs text-slate-500">
             <span>
-              Menampilkan {filteredProducts.length} dari {products.length} produk
+              Menampilkan {filteredProducts.length} dari {visibleProducts.length} produk
             </span>
           </div>
         </Card>
@@ -534,7 +549,8 @@ export default function ProductsPage() {
               <div className="rounded-xl border border-slate-200 p-3.5">
                 <p className="text-xs text-slate-400">Kategori</p>
                 <p className="mt-0.5 font-medium text-slate-800">
-                  {categoryNameMap.get(detailProduct.id_kategori) ?? '-'}
+                  {resolveCategory(detailProduct.id_kategori)?.nama_kategori ?? '-'}
+                  {isCategoryDeleted(detailProduct.id_kategori) ? ' (Kategori Dihapus)' : ''}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 p-3.5">
@@ -578,19 +594,25 @@ export default function ProductsPage() {
         )}
       </Modal>
 
-      {/* Delete Confirmation (Admin only) */}
+      {/* Delete Confirmation (Admin only — Soft Delete) */}
       <Modal
         open={Boolean(canManage && deletingProduct)}
-        onClose={() => setDeletingProduct(null)}
-        title="Hapus Produk"
+        onClose={() => {
+          if (!isDeleting) setDeletingProduct(null);
+        }}
+        title="Konfirmasi Hapus Produk"
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setDeletingProduct(null)}>
+            <Button
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => setDeletingProduct(null)}
+            >
               Batal
             </Button>
-            <Button variant="danger" onClick={handleConfirmDelete}>
-              Hapus Produk
+            <Button variant="danger" disabled={isDeleting} onClick={handleConfirmDelete}>
+              {isDeleting ? 'Menghapus...' : 'Ya, Hapus Produk'}
             </Button>
           </>
         }
@@ -600,7 +622,12 @@ export default function ProductsPage() {
           <span className="font-semibold text-slate-900">
             {deletingProduct?.nama_produk}
           </span>
-          ? Anda juga dapat menonaktifkannya saja agar tidak tampil di katalog POS.
+          {deletingProduct?.kode_produk ? (
+            <span className="ml-1 font-mono text-xs text-slate-500">
+              ({deletingProduct.kode_produk})
+            </span>
+          ) : null}
+          ?
         </p>
       </Modal>
     </div>

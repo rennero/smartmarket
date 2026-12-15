@@ -30,10 +30,18 @@ export function CashierProductCatalog({
   const [availabilityFilter, setAvailabilityFilter] =
     useState<AvailabilityFilter>('all');
 
-  // Inactive products never appear as available products for sale in cashier catalog
+  const activeCategoryIds = useMemo(
+    () => new Set(categories.filter((c) => !c.is_deleted).map((c) => c.id_kategori)),
+    [categories]
+  );
+
+  // Soft-deleted products, inactive products, and products in soft-deleted categories never appear in cashier POS catalog
   const activeProducts = useMemo(
-    () => products.filter((p) => p.status_aktif),
-    [products]
+    () =>
+      products.filter(
+        (p) => p.status_aktif && !p.is_deleted && activeCategoryIds.has(p.id_kategori)
+      ),
+    [activeCategoryIds, products]
   );
 
   const categoryNameMap = useMemo(() => {

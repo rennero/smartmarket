@@ -83,6 +83,7 @@ export default function PosPage() {
   const {
     products,
     categories,
+    isCategoryDeleted,
     cashiers,
     customers,
     customerMemberships,
@@ -138,12 +139,18 @@ export default function PosPage() {
     [enrichedCustomers, selectedCustomerId]
   );
 
-  // Sync cart unit prices dynamically if Admin edits a product price during session
+  // Sync cart unit prices dynamically and drop products that became deleted/inactive/deleted-category/out-of-stock
   const syncedCart = useMemo<PosCartItem[]>(() => {
     return cart
       .map((item) => {
         const liveProduct = products.find((p) => p.id_produk === item.id_produk);
-        if (!liveProduct || !liveProduct.status_aktif || liveProduct.jumlah_stok <= 0) {
+        if (
+          !liveProduct ||
+          liveProduct.is_deleted ||
+          !liveProduct.status_aktif ||
+          isCategoryDeleted(liveProduct.id_kategori) ||
+          liveProduct.jumlah_stok <= 0
+        ) {
           return null;
         }
         const safeQty = Math.min(item.jumlah_jual, liveProduct.jumlah_stok);
@@ -155,7 +162,7 @@ export default function PosPage() {
         };
       })
       .filter((item): item is PosCartItem => item !== null);
-  }, [cart, products]);
+  }, [cart, isCategoryDeleted, products]);
 
   // Raw subtotal before membership discount
   const subtotalHarga = useMemo(
@@ -181,6 +188,17 @@ export default function PosPage() {
 
   const addToCart = (product: Produk) => {
     setErrorMsg('');
+    if (product.is_deleted) {
+      showToast(`Produk "${product.nama_produk}" sudah dihapus dari katalog.`, 'error');
+      return;
+    }
+    if (isCategoryDeleted(product.id_kategori)) {
+      showToast(
+        `Produk "${product.nama_produk}" tidak tersedia karena kategorinya sudah dihapus.`,
+        'error'
+      );
+      return;
+    }
     if (!product.status_aktif) {
       showToast(`Produk "${product.nama_produk}" sedang nonaktif.`, 'warning');
       return;

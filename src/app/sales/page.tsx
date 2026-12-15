@@ -138,7 +138,7 @@ export default function SalesHistoryPage() {
       {/* Filters */}
       <Card className="p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
-          <div className="md:col-span-5">
+          <div className="md:col-span-6">
             <label className="mb-1 block text-[11px] font-semibold text-slate-500">
               Cari Nomor Struk / Kasir / Pelanggan
             </label>
@@ -178,12 +178,8 @@ export default function SalesHistoryPage() {
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 md:col-span-3">
+          <div className="flex items-center md:col-span-2 md:justify-end">
             <Badge variant="success">Cash Only (Tunai)</Badge>
-            <Button variant="outline" onClick={resetFilters}>
-              <RotateCcw className="h-4 w-4" />
-              Reset
-            </Button>
           </div>
         </div>
       </Card>

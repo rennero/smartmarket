@@ -48,7 +48,8 @@ export default function ReportsPage() {
     sales,
     saleDetails,
     products,
-    categories,
+    resolveProduct,
+    resolveCategory,
     cashiers,
     customers,
     settings,
@@ -154,17 +155,17 @@ export default function ReportsPage() {
     return Array.from(map.entries())
       .map(([id_produk, stats]) => ({
         id_produk,
-        product: products.find((p) => p.id_produk === id_produk),
+        product: resolveProduct(id_produk),
         ...stats,
       }))
       .sort((a, b) => b.qty - a.qty)
       .slice(0, 6);
-  }, [filteredDetails, products]);
+  }, [filteredDetails, resolveProduct]);
 
   const categorySalesBreakdown = useMemo(() => {
     const map = new Map<number, { revenue: number; qty: number }>();
     for (const d of filteredDetails) {
-      const prod = products.find((p) => p.id_produk === d.id_produk);
+      const prod = resolveProduct(d.id_produk);
       if (!prod) continue;
       const curr = map.get(prod.id_kategori) ?? { revenue: 0, qty: 0 };
       map.set(prod.id_kategori, {
@@ -176,12 +177,11 @@ export default function ReportsPage() {
       .map(([id_kategori, stats]) => ({
         id_kategori,
         nama_kategori:
-          categories.find((c) => c.id_kategori === id_kategori)?.nama_kategori ??
-          'Lainnya',
+          resolveCategory(id_kategori)?.nama_kategori ?? 'Lainnya',
         ...stats,
       }))
       .sort((a, b) => b.revenue - a.revenue);
-  }, [categories, filteredDetails, products]);
+  }, [filteredDetails, resolveCategory, resolveProduct]);
 
   const stockSummary = useMemo(() => {
     let tersedia = 0;
@@ -207,7 +207,7 @@ export default function ReportsPage() {
           id: p.id_produk,
           kode: p.kode_produk,
           nama: p.nama_produk,
-          kategori: categories.find((c) => c.id_kategori === p.id_kategori)?.nama_kategori ?? '-',
+          kategori: resolveCategory(p.id_kategori)?.nama_kategori ?? '-',
           stok: p.jumlah_stok,
           min: p.stok_minimum,
           satuan: p.satuan,
@@ -219,7 +219,7 @@ export default function ReportsPage() {
           id: p.id_produk,
           kode: p.kode_produk,
           nama: p.nama_produk,
-          kategori: categories.find((c) => c.id_kategori === p.id_kategori)?.nama_kategori ?? '-',
+          kategori: resolveCategory(p.id_kategori)?.nama_kategori ?? '-',
           stok: p.jumlah_stok,
           min: p.stok_minimum,
           satuan: p.satuan,
@@ -229,7 +229,7 @@ export default function ReportsPage() {
     }
 
     return { tersedia, menipis, habis, criticalList };
-  }, [categories, products]);
+  }, [products, resolveCategory]);
 
   const handleExportCsv = () => {
     const headers = [

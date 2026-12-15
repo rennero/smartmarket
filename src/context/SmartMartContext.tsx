@@ -190,6 +190,7 @@ interface CreateSaleInput {
 
 interface SmartMartContextValue {
   categories: Kategori[];
+  deletedCategories: Kategori[];
   products: Produk[];
   suppliers: Pemasok[];
   purchases: Pembelian[];
@@ -216,14 +217,21 @@ interface SmartMartContextValue {
   refreshData: () => Promise<void>;
 
   // Categories
+  /** Resolves category metadata by ID including soft-deleted categories for historical reports & products */
+  resolveCategory: (id: number) => Kategori | undefined;
+  /** Returns true if a category has been soft-deleted */
+  isCategoryDeleted: (id: number) => boolean;
   addCategory: (input: Omit<Kategori, 'id_kategori'>) => Promise<ActionResult<Kategori>>;
   updateCategory: (
     id: number,
     input: Omit<Kategori, 'id_kategori'>
   ) => Promise<ActionResult<Kategori>>;
   deleteCategory: (id: number) => Promise<ActionResult>;
+  restoreCategory: (id: number) => Promise<ActionResult<Kategori>>;
 
   // Products
+  /** Resolves product metadata by ID including soft-deleted products for historical transactions & reports */
+  resolveProduct: (id: number) => Produk | undefined;
   addProduct: (input: Omit<Produk, 'id_produk'>) => Promise<ActionResult<Produk>>;
   updateProduct: (
     id: number,
@@ -310,7 +318,10 @@ async function fetchJsonArray<T>(url: string, signal?: AbortSignal): Promise<T[]
 
 interface HydratedDataset {
   categories: Kategori[];
+  deletedCategories: Kategori[];
+  archivedCategories: Record<number, Kategori>;
   products: Produk[];
+  archivedProducts: Record<number, Produk>;
   suppliers: Pemasok[];
   customers: Pelanggan[];
   customerMemberships: Record<number, CustomerMembershipMeta>;
@@ -330,6 +341,7 @@ async function fetchAllEntitiesFromApi(
 ): Promise<HydratedDataset> {
   const [
     catRes,
+    deletedCatRes,
     prodRes,
     supRes,
     custRes,
@@ -338,6 +350,7 @@ async function fetchAllEntitiesFromApi(
     saleRes,
   ] = await Promise.allSettled([
     fetchJsonArray<ApiCategoryRow>('/api/categories', signal),
+    fetchJsonArray<ApiCategoryRow>('/api/categories?deletedOnly=true', signal),
     fetchJsonArray<ApiProductRow>('/api/products', signal),
     fetchJsonArray<ApiSupplierRow>('/api/suppliers', signal),
     fetchJsonArray<ApiCustomerRow>('/api/customers', signal),
@@ -349,14 +362,38 @@ async function fetchAllEntitiesFromApi(
   const errors: string[] = [];
 
   const categories =
-    catRes.status === 'fulfilled' ? catRes.value.map(mapApiCategory) : [];
+    catRes.status === 'fulfilled'
+      ? catRes.value.map(mapApiCategory).filter((c) => !c.is_deleted)
+      : [];
   if (catRes.status === 'rejected') errors.push('kategori');
 
-  const products =
-    prodRes.status === 'fulfilled'
-      ? prodRes.value.map((row) => mapApiProduct(row))
+  const deletedCategories =
+    deletedCatRes.status === 'fulfilled'
+      ? deletedCatRes.value.map((row) => ({ ...mapApiCategory(row), is_deleted: true }))
       : [];
-  if (prodRes.status === 'rejected') errors.push('produk');
+
+  const archivedCategories: Record<number, Kategori> = {};
+  for (const dc of deletedCategories) {
+    archivedCategories[dc.id_kategori] = dc;
+  }
+
+  const products: Produk[] = [];
+  if (prodRes.status === 'fulfilled') {
+    for (const row of prodRes.value) {
+      if (row.kategori) {
+        const mappedCat = mapApiCategory(row.kategori);
+        archivedCategories[mappedCat.id_kategori] = mappedCat;
+      }
+      const mappedProd = mapApiProduct(row);
+      if (!mappedProd.is_deleted) {
+        products.push(mappedProd);
+      }
+    }
+  } else {
+    errors.push('produk');
+  }
+
+  const archivedProducts: Record<number, Produk> = {};
 
   const suppliers =
     supRes.status === 'fulfilled' ? supRes.value.map(mapApiSupplier) : [];
@@ -400,6 +437,12 @@ async function fetchAllEntitiesFromApi(
       const mapped = mapApiPurchase(row);
       purchases.push(mapped.purchase);
       purchaseDetails.push(...mapped.details);
+      for (const refProd of mapped.referencedProducts) {
+        archivedProducts[refProd.id_produk] = refProd;
+      }
+      for (const refCat of mapped.referencedCategories) {
+        archivedCategories[refCat.id_kategori] = refCat;
+      }
     }
   } else {
     errors.push('pembelian');
@@ -416,6 +459,12 @@ async function fetchAllEntitiesFromApi(
       if (mapped.discountMeta) {
         saleDiscountMeta[mapped.sale.id_penjualan] = mapped.discountMeta;
       }
+      for (const refProd of mapped.referencedProducts) {
+        archivedProducts[refProd.id_produk] = refProd;
+      }
+      for (const refCat of mapped.referencedCategories) {
+        archivedCategories[refCat.id_kategori] = refCat;
+      }
     }
   } else {
     errors.push('penjualan');
@@ -423,7 +472,10 @@ async function fetchAllEntitiesFromApi(
 
   return {
     categories,
+    deletedCategories,
+    archivedCategories,
     products,
+    archivedProducts,
     suppliers,
     customers,
     customerMemberships,
@@ -440,7 +492,10 @@ async function fetchAllEntitiesFromApi(
 
 export function SmartMartProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<Kategori[]>([]);
+  const [deletedCategories, setDeletedCategories] = useState<Kategori[]>([]);
+  const [archivedCategories, setArchivedCategories] = useState<Record<number, Kategori>>({});
   const [products, setProducts] = useState<Produk[]>([]);
+  const [archivedProducts, setArchivedProducts] = useState<Record<number, Produk>>({});
   const [suppliers, setSuppliers] = useState<Pemasok[]>([]);
   const [purchases, setPurchases] = useState<Pembelian[]>([]);
   const [purchaseDetails, setPurchaseDetails] = useState<RincianPembelian[]>([]);
@@ -502,7 +557,10 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
 
   const applyHydratedDataset = useCallback((dataset: HydratedDataset) => {
     setCategories(dataset.categories);
+    setDeletedCategories(dataset.deletedCategories);
+    setArchivedCategories(dataset.archivedCategories);
     setProducts(dataset.products);
+    setArchivedProducts(dataset.archivedProducts);
     setSuppliers(dataset.suppliers);
     setCustomers(dataset.customers);
     setCustomerMemberships(dataset.customerMemberships);
@@ -562,7 +620,40 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
     };
   }, [applyHydratedDataset, isPersonaHydrated, isRoleAuthenticated]);
 
-  // Categories CRUD (MySQL via /api/categories)
+  const categoryLookupMap = useMemo(() => {
+    const map = new Map<number, Kategori>();
+    for (const archived of Object.values(archivedCategories)) {
+      map.set(archived.id_kategori, archived);
+    }
+    for (const deleted of deletedCategories) {
+      map.set(deleted.id_kategori, { ...deleted, is_deleted: true });
+    }
+    for (const active of categories) {
+      map.set(active.id_kategori, { ...active, is_deleted: false });
+    }
+    return map;
+  }, [archivedCategories, categories, deletedCategories]);
+
+  const activeCategoryIdSet = useMemo(
+    () => new Set(categories.map((c) => c.id_kategori)),
+    [categories]
+  );
+
+  const resolveCategory = useCallback(
+    (id: number): Kategori | undefined => categoryLookupMap.get(id),
+    [categoryLookupMap]
+  );
+
+  const isCategoryDeleted = useCallback(
+    (id: number): boolean => {
+      if (activeCategoryIdSet.has(id)) return false;
+      const found = categoryLookupMap.get(id);
+      return found ? Boolean(found.is_deleted) : true;
+    },
+    [activeCategoryIdSet, categoryLookupMap]
+  );
+
+  // Categories CRUD (MySQL via /api/categories — Soft Delete + Restore)
   const addCategory = useCallback(
     async (input: Omit<Kategori, 'id_kategori'>): Promise<ActionResult<Kategori>> => {
       const nama = input.nama_kategori.trim();
@@ -652,12 +743,6 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
 
   const deleteCategory = useCallback(
     async (id: number): Promise<ActionResult> => {
-      const usedCount = products.filter((p) => p.id_kategori === id).length;
-      if (usedCount > 0) {
-        const errorMsg = `Kategori tidak dapat dihapus karena masih digunakan oleh ${usedCount} produk.`;
-        showToast(errorMsg, 'error');
-        return { ok: false, error: errorMsg };
-      }
       const target = categories.find((c) => c.id_kategori === id);
 
       try {
@@ -668,7 +753,21 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error };
         }
         setCategories((prev) => prev.filter((c) => c.id_kategori !== id));
-        showToast(`Kategori "${target?.nama_kategori ?? ''}" berhasil dihapus.`);
+        if (target) {
+          const softDeleted: Kategori = { ...target, is_deleted: true };
+          setDeletedCategories((prev) =>
+            [...prev.filter((c) => c.id_kategori !== id), softDeleted].sort((a, b) =>
+              a.nama_kategori.localeCompare(b.nama_kategori)
+            )
+          );
+          setArchivedCategories((prev) => ({
+            ...prev,
+            [id]: softDeleted,
+          }));
+        }
+        showToast(
+          `Kategori "${target?.nama_kategori ?? ''}" berhasil dihapus dari katalog aktif.`
+        );
         return { ok: true };
       } catch {
         const error = 'Gagal terhubung ke server saat menghapus kategori.';
@@ -676,7 +775,49 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error };
       }
     },
-    [categories, products, showToast]
+    [categories, showToast]
+  );
+
+  const restoreCategory = useCallback(
+    async (id: number): Promise<ActionResult<Kategori>> => {
+      try {
+        const res = await fetch(`/api/categories/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'restore' }),
+        });
+        if (!res.ok) {
+          const error = await parseErrorMessage(res, 'Gagal memulihkan kategori.');
+          showToast(error, 'error');
+          return { ok: false, error };
+        }
+        const payload = (await res.json()) as { category?: ApiCategoryRow };
+        const fallbackTarget = deletedCategories.find((c) => c.id_kategori === id);
+        const restored: Kategori = payload.category
+          ? { ...mapApiCategory(payload.category), is_deleted: false }
+          : fallbackTarget
+            ? { ...fallbackTarget, is_deleted: false }
+            : { id_kategori: id, nama_kategori: `Kategori #${id}`, is_deleted: false };
+
+        setDeletedCategories((prev) => prev.filter((c) => c.id_kategori !== id));
+        setCategories((prev) =>
+          [...prev.filter((c) => c.id_kategori !== id), restored].sort((a, b) =>
+            a.nama_kategori.localeCompare(b.nama_kategori)
+          )
+        );
+        setArchivedCategories((prev) => ({
+          ...prev,
+          [id]: restored,
+        }));
+        showToast(`Kategori "${restored.nama_kategori}" berhasil dipulihkan.`);
+        return { ok: true, data: restored };
+      } catch {
+        const error = 'Gagal terhubung ke server saat memulihkan kategori.';
+        showToast(error, 'error');
+        return { ok: false, error };
+      }
+    },
+    [deletedCategories, showToast]
   );
 
   // Products CRUD (MySQL via /api/products)
@@ -807,11 +948,27 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
     [categories, products, showToast]
   );
 
+  const productLookupMap = useMemo(() => {
+    const map = new Map<number, Produk>();
+    for (const archived of Object.values(archivedProducts)) {
+      map.set(archived.id_produk, archived);
+    }
+    for (const active of products) {
+      map.set(active.id_produk, active);
+    }
+    return map;
+  }, [archivedProducts, products]);
+
+  const resolveProduct = useCallback(
+    (id: number): Produk | undefined => productLookupMap.get(id),
+    [productLookupMap]
+  );
+
   const deleteProduct = useCallback(
     async (id: number): Promise<ActionResult> => {
       const target = products.find((p) => p.id_produk === id);
       try {
-        const res = await fetch(`/api/products/${id}?hard=true`, {
+        const res = await fetch(`/api/products/${id}`, {
           method: 'DELETE',
         });
         if (!res.ok) {
@@ -819,8 +976,16 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
           showToast(error, 'error');
           return { ok: false, error };
         }
+        if (target) {
+          setArchivedProducts((prev) => ({
+            ...prev,
+            [id]: { ...target, status_aktif: false, is_deleted: true },
+          }));
+        }
         setProducts((prev) => prev.filter((p) => p.id_produk !== id));
-        showToast(`Produk "${target?.nama_produk ?? ''}" berhasil dihapus.`);
+        showToast(
+          `Produk "${target?.nama_produk ?? ''}" berhasil dihapus dari katalog. Riwayat transaksi tetap utuh.`
+        );
         return { ok: true };
       } catch {
         const error = 'Gagal terhubung ke server saat menghapus produk.';
@@ -1452,6 +1617,19 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
         if (item.harga_beli <= 0) {
           return { ok: false, error: 'Harga beli setiap produk harus lebih dari nol.' };
         }
+        const prod = products.find((p) => p.id_produk === item.id_produk && !p.is_deleted);
+        if (!prod) {
+          return {
+            ok: false,
+            error: 'Salah satu produk tidak ditemukan atau sudah dihapus dari katalog.',
+          };
+        }
+        if (isCategoryDeleted(prod.id_kategori)) {
+          return {
+            ok: false,
+            error: `Produk "${prod.nama_produk}" tidak dapat dibeli karena kategorinya sudah dihapus.`,
+          };
+        }
       }
 
       try {
@@ -1478,13 +1656,36 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error };
         }
         const row = (await res.json()) as ApiPurchaseRow;
-        const { purchase: newPurchase, details: newDetails } = mapApiPurchase(row);
+        const {
+          purchase: newPurchase,
+          details: newDetails,
+          referencedProducts,
+          referencedCategories,
+        } = mapApiPurchase(row);
 
         const addedMap = new Map<number, number>();
         for (const d of newDetails) {
           addedMap.set(d.id_produk, (addedMap.get(d.id_produk) ?? 0) + d.jumlah_beli);
         }
 
+        if (referencedProducts.length > 0) {
+          setArchivedProducts((prev) => {
+            const next = { ...prev };
+            for (const rp of referencedProducts) {
+              next[rp.id_produk] = rp;
+            }
+            return next;
+          });
+        }
+        if (referencedCategories.length > 0) {
+          setArchivedCategories((prev) => {
+            const next = { ...prev };
+            for (const rc of referencedCategories) {
+              next[rc.id_kategori] = rc;
+            }
+            return next;
+          });
+        }
         setPurchases((prev) => [newPurchase, ...prev]);
         setPurchaseDetails((prev) => [...prev, ...newDetails]);
         setProducts((prev) =>
@@ -1506,7 +1707,7 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [purchases, showToast, suppliers]
+    [isCategoryDeleted, products, purchases, showToast, suppliers]
   );
 
   // Create Sale (POS — MySQL via /api/sales, Cash Only)
@@ -1530,8 +1731,20 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error: 'Jumlah produk harus lebih dari nol.' };
         }
         const prod = products.find((p) => p.id_produk === item.id_produk);
-        if (!prod) {
-          return { ok: false, error: 'Terdapat produk yang tidak ditemukan di katalog.' };
+        if (!prod || prod.is_deleted) {
+          return {
+            ok: false,
+            error: 'Terdapat produk yang tidak ditemukan atau sudah dihapus dari katalog.',
+          };
+        }
+        if (isCategoryDeleted(prod.id_kategori)) {
+          return {
+            ok: false,
+            error: `Produk "${prod.nama_produk}" tidak dapat dijual karena kategorinya sudah dihapus.`,
+          };
+        }
+        if (!prod.status_aktif) {
+          return { ok: false, error: `Produk "${prod.nama_produk}" sedang nonaktif.` };
         }
         if (item.jumlah_jual > prod.jumlah_stok) {
           return {
@@ -1585,6 +1798,8 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
           sale: newSale,
           details: newDetails,
           discountMeta,
+          referencedProducts,
+          referencedCategories,
         } = mapApiSale(row);
 
         const soldMap = new Map<number, number>();
@@ -1592,6 +1807,24 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
           soldMap.set(d.id_produk, (soldMap.get(d.id_produk) ?? 0) + d.jumlah_jual);
         }
 
+        if (referencedProducts.length > 0) {
+          setArchivedProducts((prev) => {
+            const next = { ...prev };
+            for (const rp of referencedProducts) {
+              next[rp.id_produk] = rp;
+            }
+            return next;
+          });
+        }
+        if (referencedCategories.length > 0) {
+          setArchivedCategories((prev) => {
+            const next = { ...prev };
+            for (const rc of referencedCategories) {
+              next[rc.id_kategori] = rc;
+            }
+            return next;
+          });
+        }
         setSales((prev) => [newSale, ...prev]);
         setSaleDetails((prev) => [...prev, ...newDetails]);
         setCashierTransactionCounts((prev) => ({
@@ -1625,7 +1858,7 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [cashiers, customerMemberships, products, showToast]
+    [cashiers, customerMemberships, isCategoryDeleted, products, showToast]
   );
 
   const updateSettings = useCallback(
@@ -1645,6 +1878,7 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<SmartMartContextValue>(
     () => ({
       categories,
+      deletedCategories,
       products,
       suppliers,
       purchases,
@@ -1669,9 +1903,13 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
       showToast,
       dismissToast,
       refreshData,
+      resolveCategory,
+      isCategoryDeleted,
       addCategory,
       updateCategory,
       deleteCategory,
+      restoreCategory,
+      resolveProduct,
       addProduct,
       updateProduct,
       deleteProduct,
@@ -1698,6 +1936,7 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       categories,
+      deletedCategories,
       products,
       suppliers,
       purchases,
@@ -1722,9 +1961,13 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
       showToast,
       dismissToast,
       refreshData,
+      resolveCategory,
+      isCategoryDeleted,
       addCategory,
       updateCategory,
       deleteCategory,
+      restoreCategory,
+      resolveProduct,
       addProduct,
       updateProduct,
       deleteProduct,

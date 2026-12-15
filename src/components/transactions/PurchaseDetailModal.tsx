@@ -22,7 +22,7 @@ export function PurchaseDetailModal({
   purchase,
   details,
 }: PurchaseDetailModalProps) {
-  const { suppliers, products } = useSmartMart();
+  const { suppliers, resolveProduct } = useSmartMart();
 
   if (!purchase) return null;
 
@@ -92,7 +92,7 @@ export function PurchaseDetailModal({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {details.map((item) => {
-                  const prod = products.find((p) => p.id_produk === item.id_produk);
+                  const prod = resolveProduct(item.id_produk);
                   return (
                     <tr key={item.id_rincian_pembelian}>
                       <td className="px-4 py-3">
@@ -102,6 +102,7 @@ export function PurchaseDetailModal({
                         {prod && (
                           <p className="text-xs text-slate-400">
                             {prod.kode_produk} • {prod.satuan}
+                            {prod.is_deleted ? ' • Dihapus dari katalog' : ''}
                           </p>
                         )}
                       </td>

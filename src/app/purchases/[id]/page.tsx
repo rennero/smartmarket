@@ -23,7 +23,7 @@ import { formatDateTime, formatNumber, formatRupiah } from '@/lib/utils';
 export default function PurchaseDetailPage() {
   const params = useParams<{ id: string }>();
   const purchaseId = Number(params.id);
-  const { purchases, purchaseDetails, suppliers, products, showToast } = useSmartMart();
+  const { purchases, purchaseDetails, suppliers, resolveProduct, showToast } = useSmartMart();
 
   const purchase = useMemo(
     () => purchases.find((p) => p.id_pembelian === purchaseId) ?? null,
@@ -177,7 +177,7 @@ export default function PurchaseDetailPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {details.map((item) => {
-                const prod = products.find((p) => p.id_produk === item.id_produk);
+                const prod = resolveProduct(item.id_produk);
                 return (
                   <tr key={item.id_rincian_pembelian}>
                     <td className="px-5 py-3.5">
@@ -185,7 +185,9 @@ export default function PurchaseDetailPage() {
                         {prod?.nama_produk ?? `Produk #${item.id_produk}`}
                       </p>
                       <p className="text-xs text-slate-400">
-                        {prod ? `${prod.kode_produk} • ${prod.merek} • ${prod.satuan}` : '-'}
+                        {prod
+                          ? `${prod.kode_produk} • ${prod.merek} • ${prod.satuan}${prod.is_deleted ? ' • Dihapus dari katalog' : ''}`
+                          : '-'}
                       </p>
                     </td>
                     <td className="px-4 py-3.5 text-right text-slate-600 tabular-nums">

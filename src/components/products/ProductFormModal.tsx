@@ -25,13 +25,31 @@ function ProductFormInner({
   onClose: () => void;
   editingProduct: Produk | null;
 }) {
-  const { categories, products, addProduct, updateProduct } = useSmartMart();
+  const {
+    categories,
+    resolveCategory,
+    isCategoryDeleted,
+    products,
+    addProduct,
+    updateProduct,
+  } = useSmartMart();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const editingCategoryDeleted = Boolean(
+    editingProduct && isCategoryDeleted(editingProduct.id_kategori)
+  );
+  const deletedCategoryName = editingProduct
+    ? resolveCategory(editingProduct.id_kategori)?.nama_kategori
+    : undefined;
 
   const [kodeProduk, setKodeProduk] = useState(editingProduct?.kode_produk ?? '');
   const [namaProduk, setNamaProduk] = useState(editingProduct?.nama_produk ?? '');
   const [idKategori, setIdKategori] = useState<number>(
-    editingProduct?.id_kategori ?? categories[0]?.id_kategori ?? 0
+    editingProduct
+      ? editingCategoryDeleted
+        ? 0
+        : editingProduct.id_kategori
+      : categories[0]?.id_kategori ?? 0
   );
   const [merek, setMerek] = useState(editingProduct?.merek ?? '');
   const [satuan, setSatuan] = useState<SatuanProduk>(editingProduct?.satuan ?? 'Pcs');
@@ -134,8 +152,8 @@ function ProductFormInner({
       setErrorMsg('Nama produk wajib diisi.');
       return;
     }
-    if (!idKategori || !categories.some((c) => c.id_kategori === idKategori)) {
-      setErrorMsg('Kategori produk wajib dipilih.');
+    if (!idKategori || !categories.some((c) => c.id_kategori === idKategori && !c.is_deleted)) {
+      setErrorMsg('Kategori aktif produk wajib dipilih.');
       return;
     }
     if (!Number.isFinite(numericHarga) || numericHarga <= 0) {
@@ -368,6 +386,11 @@ function ProductFormInner({
                 </option>
               ))}
             </select>
+            {editingCategoryDeleted && idKategori === 0 && (
+              <p className="mt-1 text-[11px] font-medium text-amber-700">
+                Kategori sebelumnya{deletedCategoryName ? ` ("${deletedCategoryName}")` : ''} sudah dihapus. Pilih kategori aktif untuk menyimpan perubahan.
+              </p>
+            )}
           </div>
         </div>
 

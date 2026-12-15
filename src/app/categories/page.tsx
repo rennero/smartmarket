@@ -7,6 +7,7 @@ import {
   FolderKanban,
   Package,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -21,17 +22,27 @@ import { Kategori } from '@/types';
 import { formatRupiah } from '@/lib/utils';
 
 export default function CategoriesPage() {
-  const { categories, products, addCategory, updateCategory, deleteCategory } = useSmartMart();
+  const {
+    categories,
+    deletedCategories,
+    products,
+    addCategory,
+    updateCategory,
+    deleteCategory,
+    restoreCategory,
+  } = useSmartMart();
 
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Kategori | null>(null);
   const [namaKategori, setNamaKategori] = useState('');
-  const [deskripsi, setDeskripsi] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   const [viewingCategory, setViewingCategory] = useState<Kategori | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<Kategori | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [restoreModalOpen, setRestoreModalOpen] = useState(false);
+  const [restoringId, setRestoringId] = useState<number | null>(null);
 
   const productCountMap = useMemo(() => {
     const map = new Map<number, number>();
@@ -54,7 +65,6 @@ export default function CategoriesPage() {
   const openCreateModal = () => {
     setEditing(null);
     setNamaKategori('');
-    setDeskripsi('');
     setErrorMsg('');
     setFormOpen(true);
   };
@@ -62,7 +72,6 @@ export default function CategoriesPage() {
   const openEditModal = (cat: Kategori) => {
     setEditing(cat);
     setNamaKategori(cat.nama_kategori);
-    setDeskripsi(cat.deskripsi ?? '');
     setErrorMsg('');
     setFormOpen(true);
   };
@@ -71,8 +80,11 @@ export default function CategoriesPage() {
     e.preventDefault();
     setErrorMsg('');
     const result = editing
-      ? await updateCategory(editing.id_kategori, { nama_kategori: namaKategori, deskripsi })
-      : await addCategory({ nama_kategori: namaKategori, deskripsi });
+      ? await updateCategory(editing.id_kategori, {
+          nama_kategori: namaKategori,
+          deskripsi: editing.deskripsi ?? '',
+        })
+      : await addCategory({ nama_kategori: namaKategori, deskripsi: '' });
 
     if (!result.ok) {
       setErrorMsg(result.error ?? 'Gagal menyimpan kategori.');
@@ -82,9 +94,24 @@ export default function CategoriesPage() {
   };
 
   const confirmDelete = async () => {
-    if (!deletingCategory) return;
-    await deleteCategory(deletingCategory.id_kategori);
-    setDeletingCategory(null);
+    if (!deletingCategory || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deleteCategory(deletingCategory.id_kategori);
+      setDeletingCategory(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleRestoreCategory = async (categoryId: number) => {
+    if (restoringId !== null) return;
+    setRestoringId(categoryId);
+    try {
+      await restoreCategory(categoryId);
+    } finally {
+      setRestoringId(null);
+    }
   };
 
   const viewingProducts = useMemo(
@@ -134,10 +161,18 @@ export default function CategoriesPage() {
             className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
           />
         </div>
-        <Button onClick={openCreateModal}>
-          <Plus className="h-4 w-4" />
-          Tambah Kategori
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {deletedCategories.length > 0 && (
+            <Button variant="outline" onClick={() => setRestoreModalOpen(true)}>
+              <RotateCcw className="h-4 w-4" />
+              Pulihkan Kategori ({deletedCategories.length})
+            </Button>
+          )}
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
+            Tambah Kategori
+          </Button>
+        </div>
       </div>
 
       {/* Category Table Card */}
@@ -226,7 +261,7 @@ export default function CategoriesPage() {
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit Kategori' : 'Tambah Kategori Baru'}
+        title={editing ? 'Edit Kategori' : undefined}
         subtitle="Nama kategori harus unik dan tidak boleh kosong"
         footer={
           <>
@@ -255,21 +290,7 @@ export default function CategoriesPage() {
               type="text"
               value={namaKategori}
               onChange={(e) => setNamaKategori(e.target.value)}
-              placeholder="Contoh: Minuman Dingin"
               className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              Deskripsi (Opsional)
-            </label>
-            <textarea
-              rows={3}
-              value={deskripsi}
-              onChange={(e) => setDeskripsi(e.target.value)}
-              placeholder="Deskripsi singkat cakupan produk pada kategori ini..."
-              className="w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
         </form>
@@ -313,35 +334,110 @@ export default function CategoriesPage() {
         )}
       </Modal>
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete Confirmation Modal (Soft Delete) */}
       <Modal
         open={Boolean(deletingCategory)}
-        onClose={() => setDeletingCategory(null)}
-        title="Hapus Kategori"
+        onClose={() => {
+          if (!isDeleting) setDeletingCategory(null);
+        }}
+        title="Konfirmasi Hapus Kategori"
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setDeletingCategory(null)}>
+            <Button
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => setDeletingCategory(null)}
+            >
               Batal
             </Button>
-            <Button variant="danger" onClick={confirmDelete}>
-              Hapus Kategori
+            <Button variant="danger" disabled={isDeleting} onClick={confirmDelete}>
+              {isDeleting ? 'Menghapus...' : 'Ya, Hapus Kategori'}
             </Button>
           </>
         }
       >
-        <p className="text-sm text-slate-600">
-          Apakah Anda yakin ingin menghapus kategori{' '}
-          <span className="font-semibold text-slate-900">
-            {deletingCategory?.nama_kategori}
-          </span>
-          ?
-        </p>
-        {(productCountMap.get(deletingCategory?.id_kategori ?? 0) ?? 0) > 0 && (
-          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-            Perhatian: Kategori ini masih memiliki{' '}
-            {productCountMap.get(deletingCategory?.id_kategori ?? 0)} produk terkait dan tidak dapat dihapus sebelum produk dipindahkan.
+        <div className="space-y-3 text-sm text-slate-600">
+          <p>
+            Apakah Anda yakin ingin menghapus kategori{' '}
+            <span className="font-semibold text-slate-900">
+              {deletingCategory?.nama_kategori}
+            </span>
+            ?
           </p>
+          {(productCountMap.get(deletingCategory?.id_kategori ?? 0) ?? 0) > 0 && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+              Terdapat{' '}
+              <span className="font-semibold">
+                {productCountMap.get(deletingCategory?.id_kategori ?? 0)} produk
+              </span>{' '}
+              yang terhubung dengan kategori ini. Produk tidak akan ikut terhapus, namun sementara tidak tersedia di POS hingga kategori dipulihkan atau produk dipindahkan ke kategori aktif lain.
+            </p>
+          )}
+        </div>
+      </Modal>
+
+      {/* Restore Deleted Categories Modal (Admin Only) */}
+      <Modal
+        open={restoreModalOpen}
+        onClose={() => {
+          if (restoringId === null) setRestoreModalOpen(false);
+        }}
+        title="Pulihkan Kategori Terhapus"
+        subtitle="Kategori yang dipulihkan akan muncul kembali di katalog aktif"
+        size="md"
+        footer={
+          <Button
+            variant="outline"
+            disabled={restoringId !== null}
+            onClick={() => setRestoreModalOpen(false)}
+          >
+            Tutup
+          </Button>
+        }
+      >
+        {deletedCategories.length === 0 ? (
+          <EmptyState
+            icon={FolderKanban}
+            title="Tidak ada kategori terhapus"
+            description="Semua kategori saat ini sudah berada pada daftar aktif."
+          />
+        ) : (
+          <div className="space-y-3">
+            <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
+              Memulihkan kategori tidak akan mengaktifkan kembali produk yang sebelumnya sudah dihapus.
+            </p>
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {deletedCategories.map((cat) => {
+                const linkedCount = productCountMap.get(cat.id_kategori) ?? 0;
+                const isRestoring = restoringId === cat.id_kategori;
+                return (
+                  <div
+                    key={cat.id_kategori}
+                    className="flex items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {cat.nama_kategori}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        #{cat.id_kategori} • {linkedCount} produk terhubung
+                      </p>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={restoringId !== null}
+                      onClick={() => void handleRestoreCategory(cat.id_kategori)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      {isRestoring ? 'Memulihkan...' : 'Pulihkan'}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
       </Modal>
     </div>

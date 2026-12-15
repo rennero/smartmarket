@@ -26,7 +26,7 @@ export function SaleDetailModal({
   details,
   onPreviewReceipt,
 }: SaleDetailModalProps) {
-  const { cashiers, customers, customerMemberships, saleDiscountMeta, products } =
+  const { cashiers, customers, customerMemberships, saleDiscountMeta, resolveProduct } =
     useSmartMart();
 
   if (!sale) return null;
@@ -121,7 +121,7 @@ export function SaleDetailModal({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {details.map((item) => {
-                  const prod = products.find((p) => p.id_produk === item.id_produk);
+                  const prod = resolveProduct(item.id_produk);
                   return (
                     <tr key={item.id_rincian_penjualan}>
                       <td className="px-4 py-3">
@@ -131,6 +131,7 @@ export function SaleDetailModal({
                         {prod && (
                           <p className="text-xs text-slate-400">
                             {prod.kode_produk} • {prod.satuan}
+                            {prod.is_deleted ? ' • Dihapus dari katalog' : ''}
                           </p>
                         )}
                       </td>

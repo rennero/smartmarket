@@ -3,10 +3,28 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sanitizePermanentProductImagePath } from "@/lib/productImageStorage";
 
-// GET: Mengambil seluruh produk
-export async function GET() {
+// GET: Mengambil seluruh produk yang belum dihapus (soft delete: isDeleted = false)
+// Untuk transaksi baru (?activeOnly=true atau ?forTransaction=true), produk dengan kategori terhapus juga dikecualikan.
+export async function GET(request: Request) {
     try {
+        const url = new URL(request.url);
+        const activeOnly = url.searchParams.get("activeOnly") === "true";
+        const forTransaction = url.searchParams.get("forTransaction") === "true";
+        const excludeDeletedCategory =
+            url.searchParams.get("excludeDeletedCategory") === "true";
+
         const products = await prisma.produk.findMany({
+            where: {
+                isDeleted: false,
+                ...(activeOnly || forTransaction
+                    ? {
+                          statusAktif: true,
+                          kategori: { isDeleted: false },
+                      }
+                    : excludeDeletedCategory
+                      ? { kategori: { isDeleted: false } }
+                      : {}),
+            },
             include: {
                 kategori: true,
             },
@@ -75,6 +93,28 @@ export async function POST(request: Request) {
             );
         }
 
+        const categoryId = Number(idKategori);
+        if (!Number.isInteger(categoryId) || categoryId <= 0) {
+            return NextResponse.json(
+                { message: "Kategori produk tidak valid" },
+                { status: 400 }
+            );
+        }
+
+        const targetCategory = await prisma.kategori.findUnique({
+            where: { idKategori: categoryId },
+            select: { idKategori: true, isDeleted: true },
+        });
+        if (!targetCategory || targetCategory.isDeleted) {
+            return NextResponse.json(
+                {
+                    message:
+                        "Kategori tidak ditemukan atau sudah dihapus. Pilih kategori yang aktif.",
+                },
+                { status: 400 }
+            );
+        }
+
         const imageCheck = sanitizePermanentProductImagePath(gambarProduk);
         if (!imageCheck.ok) {
             return NextResponse.json(
@@ -86,7 +126,7 @@ export async function POST(request: Request) {
 
         const product = await prisma.produk.create({
             data: {
-                idKategori: Number(idKategori),
+                idKategori: categoryId,
                 kodeProduk: kodeProduk.trim().toUpperCase(),
                 namaProduk: namaProduk.trim(),
                 merek: merek?.trim() || null,
@@ -95,6 +135,7 @@ export async function POST(request: Request) {
                 jumlahStok: stok,
                 stokMinimum: minimum,
                 statusAktif: typeof statusAktif === "boolean" ? statusAktif : true,
+                isDeleted: false,
                 gambarProduk: dbImage,
             },
             include: {
@@ -105,6 +146,21 @@ export async function POST(request: Request) {
         return NextResponse.json(product, { status: 201 });
     } catch (error) {
         console.error("POST products error:", error);
+
+        const errorCode =
+            typeof error === "object" && error !== null && "code" in error
+                ? (error as { code?: unknown }).code
+                : undefined;
+
+        if (errorCode === "P2002") {
+            return NextResponse.json(
+                {
+                    message:
+                        "Kode produk sudah pernah digunakan. Gunakan kode produk yang berbeda.",
+                },
+                { status: 409 }
+            );
+        }
 
         return NextResponse.json(
             { message: "Gagal menambahkan produk. Periksa kode produk dan kategori." },

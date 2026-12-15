@@ -12,7 +12,7 @@ type Context = {
 
 // GET PRODUK BY ID
 export async function GET(
-    _request: Request,
+    request: Request,
     { params }: Context
 ) {
     try {
@@ -26,6 +26,9 @@ export async function GET(
             );
         }
 
+        const url = new URL(request.url);
+        const includeDeleted = url.searchParams.get("includeDeleted") === "true";
+
         const product = await prisma.produk.findUnique({
             where: { idProduk: productId },
             include: {
@@ -33,7 +36,7 @@ export async function GET(
             },
         });
 
-        if (!product) {
+        if (!product || (product.isDeleted && !includeDeleted)) {
             return NextResponse.json(
                 { message: "Produk tidak ditemukan" },
                 { status: 404 }
@@ -93,13 +96,28 @@ export async function PUT(
 
         const existing = await prisma.produk.findUnique({
             where: { idProduk: productId },
-            select: { gambarProduk: true },
+            select: { gambarProduk: true, isDeleted: true },
         });
 
-        if (!existing) {
+        if (!existing || existing.isDeleted) {
             return NextResponse.json(
-                { message: "Produk tidak ditemukan" },
+                { message: "Produk tidak ditemukan atau sudah dihapus" },
                 { status: 404 }
+            );
+        }
+
+        const categoryId = Number(body.idKategori);
+        const targetCategory = await prisma.kategori.findUnique({
+            where: { idKategori: categoryId },
+            select: { idKategori: true, isDeleted: true },
+        });
+        if (!targetCategory || targetCategory.isDeleted) {
+            return NextResponse.json(
+                {
+                    message:
+                        "Kategori yang dipilih tidak ditemukan atau sudah dihapus. Pilih kategori yang aktif.",
+                },
+                { status: 400 }
             );
         }
 
@@ -175,6 +193,18 @@ export async function PATCH(
             );
         }
 
+        const existing = await prisma.produk.findUnique({
+            where: { idProduk: productId },
+            select: { isDeleted: true },
+        });
+
+        if (!existing || existing.isDeleted) {
+            return NextResponse.json(
+                { message: "Produk tidak ditemukan atau sudah dihapus" },
+                { status: 404 }
+            );
+        }
+
         const product = await prisma.produk.update({
             where: { idProduk: productId },
             data: { statusAktif: body.statusAktif },
@@ -191,9 +221,9 @@ export async function PATCH(
     }
 }
 
-// NONAKTIFKAN ATAU HAPUS PRODUK
+// SOFT DELETE PRODUK (menjaga integritas seluruh riwayat transaksi lama)
 export async function DELETE(
-    request: Request,
+    _request: Request,
     { params }: Context
 ) {
     try {
@@ -207,44 +237,31 @@ export async function DELETE(
             );
         }
 
-        const url = new URL(request.url);
-        const hardDelete = url.searchParams.get("hard") === "true";
+        const existing = await prisma.produk.findUnique({
+            where: { idProduk: productId },
+            select: { idProduk: true, namaProduk: true, isDeleted: true },
+        });
 
-        if (hardDelete) {
-            const [purchaseRefCount, saleRefCount] = await Promise.all([
-                prisma.rincianPembelian.count({ where: { idProduk: productId } }),
-                prisma.rincianPenjualan.count({ where: { idProduk: productId } }),
-            ]);
-
-            if (purchaseRefCount > 0 || saleRefCount > 0) {
-                return NextResponse.json(
-                    {
-                        message:
-                            "Produk tidak dapat dihapus karena sudah tercatat pada transaksi. Nonaktifkan produk sebagai gantinya.",
-                    },
-                    { status: 400 }
-                );
-            }
-
-            const deleted = await prisma.produk.delete({
-                where: { idProduk: productId },
-                select: { gambarProduk: true },
-            });
-
-            await deleteManagedProductImageIfUnused(deleted.gambarProduk);
-
-            return NextResponse.json({
-                message: "Produk berhasil dihapus permanen",
-            });
+        if (!existing || existing.isDeleted) {
+            return NextResponse.json(
+                { message: "Produk tidak ditemukan atau sudah dihapus" },
+                { status: 404 }
+            );
         }
 
         const product = await prisma.produk.update({
             where: { idProduk: productId },
-            data: { statusAktif: false },
+            data: {
+                isDeleted: true,
+                statusAktif: false,
+            },
+            include: {
+                kategori: true,
+            },
         });
 
         return NextResponse.json({
-            message: "Produk berhasil dinonaktifkan",
+            message: "Produk berhasil dihapus dari katalog",
             product,
         });
     } catch (error) {

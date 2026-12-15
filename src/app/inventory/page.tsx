@@ -25,7 +25,8 @@ import { Produk, StockStatus } from '@/types';
 import { cn, formatNumber, formatRupiah, getStockStatus } from '@/lib/utils';
 
 export default function InventoryPage() {
-  const { products, categories, activePersona } = useSmartMart();
+  const { products, categories, resolveCategory, isCategoryDeleted, activePersona } =
+    useSmartMart();
   const canRestock = ROLE_CONFIGS[activePersona].canRestock;
 
   const [search, setSearch] = useState('');
@@ -33,19 +34,17 @@ export default function InventoryPage() {
   const [stockFilter, setStockFilter] = useState<'all' | StockStatus>('all');
   const [selectedProduct, setSelectedProduct] = useState<Produk | null>(null);
 
-  const categoryNameMap = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const c of categories) map.set(c.id_kategori, c.nama_kategori);
-    return map;
-  }, [categories]);
-
   const inventoryList = useMemo(() => {
-    return products.map((p) => ({
-      product: p,
-      categoryName: categoryNameMap.get(p.id_kategori) ?? '-',
-      stockStatus: getStockStatus(p.jumlah_stok, p.stok_minimum),
-    }));
-  }, [categoryNameMap, products]);
+    return products.map((p) => {
+      const cat = resolveCategory(p.id_kategori);
+      const name = cat?.nama_kategori ?? '-';
+      return {
+        product: p,
+        categoryName: isCategoryDeleted(p.id_kategori) ? `${name} (Dihapus)` : name,
+        stockStatus: getStockStatus(p.jumlah_stok, p.stok_minimum),
+      };
+    });
+  }, [isCategoryDeleted, products, resolveCategory]);
 
   const summary = useMemo(() => {
     let tersedia = 0;
@@ -268,7 +267,9 @@ export default function InventoryPage() {
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1">
-                        {canRestock && stockStatus !== 'Tersedia' && (
+                        {canRestock &&
+                          !isCategoryDeleted(product.id_kategori) &&
+                          stockStatus !== 'Tersedia' && (
                           <Link href={`/purchases?restock=${product.id_produk}`}>
                             <Button variant="secondary" size="sm">
                               <ShoppingBag className="h-3.5 w-3.5" />
@@ -302,7 +303,9 @@ export default function InventoryPage() {
         subtitle={selectedProduct?.kode_produk}
         footer={
           <>
-            {canRestock && selectedProduct && (
+            {canRestock &&
+              selectedProduct &&
+              !isCategoryDeleted(selectedProduct.id_kategori) && (
               <Link href={`/purchases?restock=${selectedProduct.id_produk}`}>
                 <Button variant="secondary">
                   <ShoppingBag className="h-4 w-4" />
@@ -328,7 +331,9 @@ export default function InventoryPage() {
               <p className="text-xs text-slate-400">Nama Produk</p>
               <p className="text-base font-bold text-slate-900">{selectedProduct.nama_produk}</p>
               <p className="mt-1 text-xs text-slate-500">
-                Kategori: {categoryNameMap.get(selectedProduct.id_kategori) ?? '-'} • Merek:{' '}
+                Kategori:{' '}
+                {resolveCategory(selectedProduct.id_kategori)?.nama_kategori ?? '-'}
+                {isCategoryDeleted(selectedProduct.id_kategori) ? ' (Dihapus)' : ''} • Merek:{' '}
                 {selectedProduct.merek}
               </p>
             </div>

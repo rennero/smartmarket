@@ -22,7 +22,7 @@ export function ReceiptModal({ open, onClose, sale, details }: ReceiptModalProps
     customers,
     customerMemberships,
     saleDiscountMeta,
-    products,
+    resolveProduct,
     settings,
     showToast,
   } = useSmartMart();
@@ -108,7 +108,7 @@ export function ReceiptModal({ open, onClose, sale, details }: ReceiptModalProps
 
         <div className="space-y-2 border-b border-dashed border-slate-300 py-3">
           {details.map((item) => {
-            const product = products.find((p) => p.id_produk === item.id_produk);
+            const product = resolveProduct(item.id_produk);
             return (
               <div key={item.id_rincian_penjualan}>
                 <p className="font-sans text-xs font-semibold text-slate-800">

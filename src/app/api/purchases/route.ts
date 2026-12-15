@@ -22,6 +22,13 @@ export async function GET() {
             include: {
                 pemasok: true,
                 rincian: {
+                    include: {
+                        produk: {
+                            include: {
+                                kategori: true,
+                            },
+                        },
+                    },
                     orderBy: {
                         idRincianPembelian: "asc",
                     },
@@ -141,9 +148,20 @@ export async function POST(request: Request) {
             const productIds = normalizedItems.map((i) => i.idProduk);
             const foundProducts = await tx.produk.findMany({
                 where: { idProduk: { in: productIds } },
+                include: { kategori: true },
             });
             if (foundProducts.length !== productIds.length) {
                 throw new Error("PRODUCT_NOT_FOUND");
+            }
+            const deletedProduct = foundProducts.find((p) => p.isDeleted);
+            if (deletedProduct) {
+                throw new Error(`PRODUCT_DELETED:${deletedProduct.namaProduk}`);
+            }
+            const deletedCatProduct = foundProducts.find((p) => p.kategori?.isDeleted);
+            if (deletedCatProduct) {
+                throw new Error(
+                    `CATEGORY_DELETED:${deletedCatProduct.namaProduk}::${deletedCatProduct.kategori?.namaKategori ?? ""}`
+                );
             }
 
             const purchase = await tx.pembelian.create({
@@ -165,6 +183,13 @@ export async function POST(request: Request) {
                 include: {
                     pemasok: true,
                     rincian: {
+                        include: {
+                            produk: {
+                                include: {
+                                    kategori: true,
+                                },
+                            },
+                        },
                         orderBy: {
                             idRincianPembelian: "asc",
                         },
@@ -200,6 +225,26 @@ export async function POST(request: Request) {
             if (error.message === "PRODUCT_NOT_FOUND") {
                 return NextResponse.json(
                     { message: "Salah satu produk pada faktur pembelian tidak ditemukan." },
+                    { status: 400 }
+                );
+            }
+            if (error.message.startsWith("PRODUCT_DELETED:")) {
+                const deletedName = error.message.slice("PRODUCT_DELETED:".length);
+                return NextResponse.json(
+                    {
+                        message: `Produk "${deletedName}" sudah dihapus dari katalog dan tidak dapat digunakan dalam pembelian baru.`,
+                    },
+                    { status: 400 }
+                );
+            }
+            if (error.message.startsWith("CATEGORY_DELETED:")) {
+                const [prodName, catName] = error.message
+                    .slice("CATEGORY_DELETED:".length)
+                    .split("::");
+                return NextResponse.json(
+                    {
+                        message: `Produk "${prodName}" tidak dapat dibeli karena kategorinya ("${catName}") sudah dihapus.`,
+                    },
                     { status: 400 }
                 );
             }

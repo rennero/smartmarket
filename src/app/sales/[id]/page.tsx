@@ -27,7 +27,7 @@ export default function SaleDetailPage() {
     sales,
     saleDetails,
     saleDiscountMeta,
-    products,
+    resolveProduct,
     cashiers,
     customers,
     customerMemberships,
@@ -192,7 +192,7 @@ export default function SaleDetailPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {details.map((item) => {
-                    const prod = products.find((p) => p.id_produk === item.id_produk);
+                    const prod = resolveProduct(item.id_produk);
                     return (
                       <tr key={item.id_rincian_penjualan}>
                         <td className="px-5 py-3.5">
@@ -200,7 +200,9 @@ export default function SaleDetailPage() {
                             {prod?.nama_produk ?? `Produk #${item.id_produk}`}
                           </p>
                           <p className="text-xs text-slate-400">
-                            {prod ? `${prod.kode_produk} • ${prod.merek} • ${prod.satuan}` : '-'}
+                            {prod
+                              ? `${prod.kode_produk} • ${prod.merek} • ${prod.satuan}${prod.is_deleted ? ' • Dihapus dari katalog' : ''}`
+                              : '-'}
                           </p>
                         </td>
                         <td className="px-4 py-3.5 text-right text-slate-600 tabular-nums">
@@ -310,7 +312,7 @@ export default function SaleDetailPage() {
 
               <div className="space-y-2 border-b border-dashed border-slate-300 py-3">
                 {details.map((item) => {
-                  const prod = products.find((p) => p.id_produk === item.id_produk);
+                  const prod = resolveProduct(item.id_produk);
                   return (
                     <div key={item.id_rincian_penjualan}>
                       <p className="font-sans text-xs font-semibold text-slate-800">

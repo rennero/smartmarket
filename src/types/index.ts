@@ -8,6 +8,8 @@ export interface Kategori {
   id_kategori: number;
   nama_kategori: string;
   deskripsi?: string;
+  /** Soft delete flag: true jika kategori dihapus dari katalog aktif namun tetap dipertahankan untuk riwayat */
+  is_deleted?: boolean;
 }
 
 export interface Produk {
@@ -21,6 +23,8 @@ export interface Produk {
   jumlah_stok: number;
   stok_minimum: number;
   status_aktif: boolean;
+  /** Soft delete flag: true jika produk dihapus dari katalog namun tetap dipertahankan untuk riwayat transaksi */
+  is_deleted?: boolean;
   /** Optional frontend-only product image preview (Data URL or image path) */
   gambar_produk?: string;
 }

@@ -33,7 +33,9 @@ export default function DashboardPage() {
   const router = useRouter();
   const {
     products,
+    resolveProduct,
     categories,
+    resolveCategory,
     suppliers,
     sales,
     saleDetails,
@@ -57,12 +59,12 @@ export default function DashboardPage() {
       .filter((p) => p.status_aktif)
       .map((p) => ({
         product: p,
-        category: categories.find((c) => c.id_kategori === p.id_kategori)?.nama_kategori ?? '-',
+        category: resolveCategory(p.id_kategori)?.nama_kategori ?? '-',
         status: getStockStatus(p.jumlah_stok, p.stok_minimum),
       }))
       .filter((item) => item.status !== 'Tersedia')
       .sort((a, b) => a.product.jumlah_stok - b.product.jumlah_stok);
-  }, [categories, products]);
+  }, [products, resolveCategory]);
 
   const topProducts = useMemo(() => {
     const map = new Map<number, { qty: number; revenue: number }>();
@@ -75,13 +77,13 @@ export default function DashboardPage() {
     }
     return Array.from(map.entries())
       .map(([id_produk, stats]) => ({
-        product: products.find((p) => p.id_produk === id_produk),
+        product: resolveProduct(id_produk),
         id_produk,
         ...stats,
       }))
       .sort((a, b) => b.qty - a.qty)
       .slice(0, 5);
-  }, [products, saleDetails]);
+  }, [resolveProduct, saleDetails]);
 
   const recentSales = useMemo(() => {
     return [...sales]
@@ -513,12 +515,14 @@ export default function DashboardPage() {
         subtitle={selectedProduct?.kode_produk}
         footer={
           <>
-            <Link href="/inventory">
-              <Button variant="secondary">
-                <Boxes className="h-4 w-4" />
-                Pantau di Inventory
-              </Button>
-            </Link>
+            {selectedProduct && !selectedProduct.is_deleted && (
+              <Link href="/inventory">
+                <Button variant="secondary">
+                  <Boxes className="h-4 w-4" />
+                  Pantau di Inventory
+                </Button>
+              </Link>
+            )}
             <Button onClick={() => setSelectedProduct(null)}>Tutup</Button>
           </>
         }
@@ -526,14 +530,18 @@ export default function DashboardPage() {
         {selectedProduct && (
           <div className="space-y-4 text-sm">
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-              <p className="text-xs text-slate-400">Nama Produk</p>
-              <p className="text-base font-bold text-slate-900">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-slate-400">Nama Produk</p>
+                {selectedProduct.is_deleted && (
+                  <Badge variant="neutral">Dihapus dari katalog</Badge>
+                )}
+              </div>
+              <p className="mt-0.5 text-base font-bold text-slate-900">
                 {selectedProduct.nama_produk}
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 Kategori:{' '}
-                {categories.find((c) => c.id_kategori === selectedProduct.id_kategori)
-                  ?.nama_kategori ?? '-'}{' '}
+                {resolveCategory(selectedProduct.id_kategori)?.nama_kategori ?? '-'}{' '}
                 • Merek: {selectedProduct.merek}
               </p>
             </div>

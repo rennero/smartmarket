@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 interface ModalProps {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title?: string;
   subtitle?: string;
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -50,7 +50,7 @@ export function Modal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={title ? 'modal-title' : undefined}
       onClick={onClose}
     >
       <div
@@ -65,14 +65,18 @@ export function Modal({
             'border-b border-slate-100 py-4',
             centeredHeader
               ? 'relative flex items-center justify-center px-12 text-center'
-              : 'flex items-start justify-between gap-4 px-6'
+              : cn('flex justify-between gap-4 px-6', title ? 'items-start' : 'items-center')
           )}
         >
           <div className={cn(centeredHeader && 'w-full text-center')}>
-            <h3 id="modal-title" className="text-lg font-semibold text-slate-900">
-              {title}
-            </h3>
-            {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+            {title && (
+              <h3 id="modal-title" className="text-lg font-semibold text-slate-900">
+                {title}
+              </h3>
+            )}
+            {subtitle && (
+              <p className={cn(title && 'mt-0.5', 'text-xs text-slate-500')}>{subtitle}</p>
+            )}
           </div>
           <button
             type="button"
