@@ -29,18 +29,18 @@ import { cn, formatRupiah, getStockStatus } from '@/lib/utils';
 
 const routeMetadata: Record<string, { title: string }> = {
   '/dashboard': { title: 'Dashboard Operasional' },
-  '/products': { title: 'Products' },
-  '/categories': { title: 'Categories' },
-  '/inventory': { title: 'Inventory' },
-  '/purchases': { title: 'Purchases' },
-  '/suppliers': { title: 'Suppliers' },
-  '/customers': { title: 'Customers' },
-  '/members': { title: 'Members' },
-  '/cashiers': { title: 'Cashiers' },
-  '/pos': { title: 'Point of Sale' },
-  '/sales': { title: 'Sales History' },
-  '/reports': { title: 'Reports' },
-  '/settings': { title: 'Settings' },
+  '/products': { title: 'Produk' },
+  '/categories': { title: 'Kategori' },
+  '/inventory': { title: 'Stok Barang' },
+  '/purchases': { title: 'Pembelian' },
+  '/suppliers': { title: 'Pemasok' },
+  '/customers': { title: 'Pelanggan' },
+  '/members': { title: 'Member' },
+  '/cashiers': { title: 'Kasir' },
+  '/pos': { title: 'Transaksi Kasir' },
+  '/sales': { title: 'Riwayat Penjualan' },
+  '/reports': { title: 'Laporan' },
+  '/settings': { title: 'Pengaturan' },
 };
 
 interface HeaderProps {
@@ -101,7 +101,10 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: Head
       const sale = sales.find((s) => s.id_penjualan === id);
       return {
         title: sale ? sale.no_struk : 'Detail Transaksi',
-        parent: { title: 'Sales History', href: '/sales' },
+        parent: {
+          title: activePersona === 'Owner' ? 'Omzet & Penjualan' : 'Riwayat Penjualan',
+          href: '/sales',
+        },
       };
     }
     if (pathname.startsWith('/purchases/') && pathname.length > '/purchases/'.length) {
@@ -109,7 +112,7 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: Head
       const pur = purchases.find((p) => p.id_pembelian === id);
       return {
         title: pur ? pur.no_faktur : 'Detail Pembelian',
-        parent: { title: 'Purchases', href: '/purchases' },
+        parent: { title: 'Pembelian', href: '/purchases' },
       };
     }
     if (pathname.startsWith('/members/') && pathname.length > '/members/'.length) {
@@ -117,7 +120,7 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: Head
       const mem = members.find((m) => m.id_pelanggan === id);
       return {
         title: mem ? mem.nama_pelanggan : 'Detail Member',
-        parent: { title: 'Members', href: '/members' },
+        parent: { title: 'Member', href: '/members' },
       };
     }
     if (pathname === '/products' && activePersona === 'Kasir') {
@@ -126,9 +129,21 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: Head
         parent: null,
       };
     }
+    if (pathname === '/inventory' && activePersona === 'Owner') {
+      return {
+        title: 'Pantau Stok',
+        parent: null,
+      };
+    }
     if (pathname === '/sales' && activePersona === 'Owner') {
       return {
         title: 'Omzet & Penjualan',
+        parent: null,
+      };
+    }
+    if (pathname === '/reports' && activePersona === 'Owner') {
+      return {
+        title: 'Laporan & Analitik',
         parent: null,
       };
     }
@@ -452,7 +467,7 @@ export function Header({ onOpenMobileMenu, onRequestSwitchRole, onLogout }: Head
                       onClick={() => setNotifOpen(false)}
                       className="text-xs font-semibold text-emerald-600 hover:text-emerald-700"
                     >
-                      Lihat Inventory
+                      Lihat Stok
                     </Link>
                   </div>
                   <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">

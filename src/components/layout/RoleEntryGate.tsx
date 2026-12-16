@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, BarChart3, Lock, Package, ShoppingCart } from 'lucide-react';
@@ -25,14 +25,17 @@ export function RoleEntryGate() {
   } = useSmartMart();
 
   const [selectedRole, setSelectedRole] = useState<PersonaRole | null>(null);
+  const hasRedirectedRef = useRef(false);
 
   useEffect(() => {
-    if (isPersonaHydrated && isRoleAuthenticated) {
+    if (isPersonaHydrated && isRoleAuthenticated && !hasRedirectedRef.current) {
+      hasRedirectedRef.current = true;
       router.replace(ROLE_CONFIGS[activePersona].defaultRoute);
     }
   }, [activePersona, isPersonaHydrated, isRoleAuthenticated, router]);
 
   const handleVerified = (role: PersonaRole) => {
+    hasRedirectedRef.current = true;
     setActivePersona(role);
     const config = ROLE_CONFIGS[role];
     setSelectedRole(null);

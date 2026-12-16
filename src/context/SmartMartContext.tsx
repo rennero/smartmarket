@@ -339,22 +339,18 @@ async function fetchAllEntitiesFromApi(
   membershipStatusOverrides: Record<number, MembershipStatus>,
   signal?: AbortSignal
 ): Promise<HydratedDataset> {
-  const [
-    catRes,
-    deletedCatRes,
-    prodRes,
-    supRes,
-    custRes,
-    cashRes,
-    purRes,
-    saleRes,
-  ] = await Promise.allSettled([
+  // Jalankan dalam 2 batch (maks. 4 koneksi paralel) agar tidak memenuhi batas 6 koneksi HTTP/1.1 browser
+  // sekaligus menghindari antrean/gagal fetch pada navigasi halaman Next.js
+  const [catRes, deletedCatRes, prodRes, cashRes] = await Promise.allSettled([
     fetchJsonArray<ApiCategoryRow>('/api/categories', signal),
     fetchJsonArray<ApiCategoryRow>('/api/categories?deletedOnly=true', signal),
     fetchJsonArray<ApiProductRow>('/api/products', signal),
+    fetchJsonArray<ApiCashierRow>('/api/cashiers', signal),
+  ]);
+
+  const [supRes, custRes, purRes, saleRes] = await Promise.allSettled([
     fetchJsonArray<ApiSupplierRow>('/api/suppliers', signal),
     fetchJsonArray<ApiCustomerRow>('/api/customers', signal),
-    fetchJsonArray<ApiCashierRow>('/api/cashiers', signal),
     fetchJsonArray<ApiPurchaseRow>('/api/purchases', signal),
     fetchJsonArray<ApiSaleRow>('/api/sales', signal),
   ]);
@@ -572,9 +568,11 @@ export function SmartMartProvider({ children }: { children: React.ReactNode }) {
     setSaleDetails(dataset.saleDetails);
     setSaleDiscountMeta(dataset.saleDiscountMeta);
     setDataError(
-      dataset.errors.length > 0
-        ? `Gagal memuat sebagian data dari database (${dataset.errors.join(', ')}).`
-        : null
+      dataset.errors.length >= 7
+        ? 'Tidak dapat terhubung ke database MySQL (127.0.0.1:3306). Pastikan layanan MySQL di XAMPP sudah aktif, lalu klik Hubungkan Ulang.'
+        : dataset.errors.length > 0
+          ? `Gagal memuat sebagian data dari database (${dataset.errors.join(', ')}).`
+          : null
     );
     setIsLoadingData(false);
   }, []);

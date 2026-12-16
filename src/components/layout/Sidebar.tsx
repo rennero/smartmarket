@@ -46,32 +46,32 @@ const navGroups: NavGroup[] = [
   {
     label: 'Katalog & Stok',
     items: [
-      { name: 'Products', kasirName: 'Cek Produk', href: '/products', icon: Package, badge: 'readOnly' },
-      { name: 'Categories', href: '/categories', icon: FolderKanban },
-      { name: 'Inventory', ownerName: 'Pantau Stok', href: '/inventory', icon: Boxes, badge: 'lowStock' },
+      { name: 'Produk', kasirName: 'Cek Produk', href: '/products', icon: Package, badge: 'readOnly' },
+      { name: 'Kategori', href: '/categories', icon: FolderKanban },
+      { name: 'Stok Barang', ownerName: 'Pantau Stok', href: '/inventory', icon: Boxes, badge: 'lowStock' },
     ],
   },
   {
     label: 'Pengadaan & Operasional',
     items: [
-      { name: 'Purchases', href: '/purchases', icon: ShoppingBag },
-      { name: 'Suppliers', href: '/suppliers', icon: Truck },
-      { name: 'Customers', href: '/customers', icon: Users },
-      { name: 'Members', href: '/members', icon: Award, badge: 'members' },
-      { name: 'Cashiers', href: '/cashiers', icon: UserCheck },
+      { name: 'Pembelian', href: '/purchases', icon: ShoppingBag },
+      { name: 'Pemasok', href: '/suppliers', icon: Truck },
+      { name: 'Pelanggan', href: '/customers', icon: Users },
+      { name: 'Member', href: '/members', icon: Award, badge: 'members' },
+      { name: 'Kasir', href: '/cashiers', icon: UserCheck },
     ],
   },
   {
     label: 'Kasir, Omzet & Laporan',
     items: [
-      { name: 'Point of Sale', href: '/pos', icon: ShoppingCart, badge: 'pos' },
-      { name: 'Sales History', ownerName: 'Omzet & Penjualan', href: '/sales', icon: ReceiptText },
-      { name: 'Reports', ownerName: 'Laporan & Analitik', href: '/reports', icon: BarChart3 },
+      { name: 'Transaksi Kasir', href: '/pos', icon: ShoppingCart, badge: 'pos' },
+      { name: 'Riwayat Penjualan', ownerName: 'Omzet & Penjualan', href: '/sales', icon: ReceiptText },
+      { name: 'Laporan', ownerName: 'Laporan & Analitik', href: '/reports', icon: BarChart3 },
     ],
   },
   {
     label: 'Sistem',
-    items: [{ name: 'Settings', href: '/settings', icon: Settings }],
+    items: [{ name: 'Pengaturan', href: '/settings', icon: Settings }],
   },
 ];
 
